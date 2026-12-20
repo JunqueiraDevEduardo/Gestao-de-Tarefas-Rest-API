@@ -153,3 +153,15 @@ Antes de submeter no Moodle (prazo: **01/01/2027 às 23:59**), confirmar a prese
 - [ ] **Coleção de Testes:** `Testes_ngrok.postman_collection.json` atualizada com os *endpoints* Spring Boot + JWT.
 - [ ] **Relatório Técnico-Científico:** PDF compilado em LaTeX no template oficial ISEP/MEEC.
 - [ ] **Apresentação:** PDF/PPTX institucional MEEC–RINTE pronta para defesa.
+
+## 5. NECESSÁRIO:
+
+
+https://dbdiagram.io/d/6b04bfe86514799802e5b05b
+https://drive.google.com/file/d/1r79JVlt6nKnhzMiRoAQOSb67hfAkc3c7/view?usp=drive_link
+
+
+mysql -h 127.0.0.1 -P 3306 -u gestao-tarefas-api -p'Tjx4qGIDad' -e "SELECT 'MYSQL_OK', DATABASE();" gestao_de_tarefas_base_dados
+
+cd ~/Documents/GitHub/JavaFX/tarefas-api && ./mvnw spring-boot:run
+
