@@ -223,3 +223,6 @@ ngrok http 8080
 - **Relatório Trabalho N.º 1 (JavaFX):** [Framework 1/JavaFX.pdf](Framework%201/JavaFX.pdf)
 - **Apresentação Trabalho N.º 1 (JavaFX):** [Framework 1/Apresentacao_JavaFX.pdf](Framework%201/Apresentacao_JavaFX.pdf)
 - **Guia Técnico de Continuidade:** [Guia_Continuacao_Projeto_Gestao_Tarefas.pdf](Guia_Continuacao_Projeto_Gestao_Tarefas.pdf)
+- **Repositório GitHub de Relatório Trabalho N.º 2 (API REST Gestão de Tarefas):** https://github.com/JunqueiraDevEduardo/Gestao_Tarefas_LaTeX_template.git
+- **Relatório Trabalho N.º 2 (API REST Gestão de Tarefas) TeXposit:** https://app.texposit.com/editor/677dcf4a-b541-45e9-8f24-2b87e3d2eb3c/view
+- **Apresentação Trabalho N.º 2 (API REST Gestão de Tarefas):** 
