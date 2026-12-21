@@ -43,12 +43,6 @@ Após a revisão do Modelo Entidade-Relação (ER) com a docente e a análise da
 
 4. **Continuidade e Evolução do Cliente *JavaFX* e da Interface *Web*:**
    - O **JavaFX não é substituído** — permanece como o cliente *desktop* oficial na Camada de Apresentação, desacoplado do *back-end* e da base de dados. Na fase final deste trabalho, `Api.java`, `AppTarefas.java` e `index.html` serão adaptados para autenticarem por `Bearer JWT` e tirarem partido das novas entidades (`categorias`, `prioridades`, `descricao` e `deadline`).
-
-5. **Desafios Técnicos Reais Superados Durante o Desenvolvimento:**
-   - Resolução de conflitos de esquema e chaves estrangeiras na recriação limpa do MySQL (`Erro 3734`).
-   - Diagnóstico e correção da autenticação `caching_sha2_password` no *MySQL 26.10* em macOS Apple Silicon (permissões `0600` nas chaves privadas `server-key.pem` e `private_key.pem` para ativação real de TLS/RSA no *MySQL Workbench* e no conector JDBC).
-   - Organização do ambiente de desenvolvimento com migração de VS Code para **Eclipse IDE for Enterprise Java and Web Developers** com *Spring Tools 5.5.0*, versionamento estruturado por *Pull Requests* no GitHub (`#1` a `#4`) e exposição segura da API local via túnel HTTPS **ngrok** para testes remotos e de carga no *Postman*.
-
 ---
 
 ## 2. Quadro Comparativo: Trabalho N.º 1 vs. Trabalho N.º 2
