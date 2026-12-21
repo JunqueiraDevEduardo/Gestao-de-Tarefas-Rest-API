@@ -33,7 +33,8 @@ public class SecurityProperties {
 		private String secret;
 		private long expirationMs =3600000;//1h 
 		
-		private String getSecret() {return secret;}
+		// Public getter allows JwtService to read the configured signing secret.
+		public String getSecret() {return secret;}
 		public void setSecret(String secret) {this.secret=secret;}
 		
 		public long getExpirationMs() {return expirationMs;}
@@ -50,7 +51,8 @@ public class SecurityProperties {
 			private int strength = 12;
 			
 			public int getStrength() {return strength;}
-			public void setStrehgth(int strength) {this.strength = strength;}
+			// The corrected setter lets Spring bind app.security.password.encoder.strength.
+			public void setStrength(int strength) {this.strength = strength;}
 		}
 	}
 	
