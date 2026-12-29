@@ -1,0 +1,50 @@
+CREATE TABLE IF NOT EXISTS utilizadores (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(50) NOT NULL UNIQUE,
+    nome VARCHAR(50),
+    telefone VARCHAR(15),
+    email VARCHAR(120),
+    password_hash VARCHAR(255) NOT NULL,
+    papel ENUM('UTILIZADOR','ADMIN') NOT NULL DEFAULT 'UTILIZADOR',
+    nivel TINYINT NOT NULL DEFAULT 1,
+    data_registo TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    estado VARCHAR(20) DEFAULT 'ATIVO'
+);
+
+CREATE TABLE IF NOT EXISTS categorias (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(50) NOT NULL,
+    descricao VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS prioridades (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    nome VARCHAR(30) NOT NULL,
+    nivel TINYINT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tarefas (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    utilizador_id INT NOT NULL,
+    categoria_id INT NULL,
+    prioridade_id INT NULL,
+    titulo VARCHAR(100) NOT NULL,
+    descricao TEXT,
+    concluida BOOLEAN NOT NULL DEFAULT FALSE,
+    criada_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    deadline TIMESTAMP NULL,
+    FOREIGN KEY (utilizador_id) REFERENCES utilizadores(id) ON DELETE CASCADE,
+    FOREIGN KEY (categoria_id) REFERENCES categorias(id) ON DELETE SET NULL,
+    FOREIGN KEY (prioridade_id) REFERENCES prioridades(id) ON DELETE SET NULL
+);
+
+CREATE TABLE IF NOT EXISTS tokens_autenticacao (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    utilizador_id INT NOT NULL,
+    token VARCHAR(512) NOT NULL UNIQUE,
+    usado BOOLEAN NOT NULL DEFAULT FALSE,
+    criado_em TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    expira_em DATETIME NOT NULL,
+    FOREIGN KEY (utilizador_id) REFERENCES utilizadores(id) ON DELETE CASCADE
+);
+
