@@ -7,6 +7,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.userdetails.UserDetailsService;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
@@ -28,34 +30,36 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        // Stateless API: public endpoints are explicit and all other routes require authentication.
+        // Stateless API: public endpoints and static Web UI are explicit; all other routes require JWT.
         http
             .csrf(csrf -> csrf.disable())
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session ->
                     session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-            // Missing or revoked authentication must be reported as 401; role denial remains 403.
             .exceptionHandling(exceptions -> exceptions
                     .authenticationEntryPoint((request, response, exception) -> {
                         response.setStatus(401);
-                        response.setContentType("application/json");
+                        response.setCharacterEncoding("UTF-8");
+                        response.setContentType("application/json;charset=UTF-8");
                         response.getWriter().write(
                                 "{\"status\":401,\"error\":\"Unauthorized\",\"message\":\"Autenticação necessária ou token revogado\"}");
                     })
                     .accessDeniedHandler((request, response, exception) -> {
                         response.setStatus(403);
-                        response.setContentType("application/json");
+                        response.setCharacterEncoding("UTF-8");
+                        response.setContentType("application/json;charset=UTF-8");
                         response.getWriter().write(
                                 "{\"status\":403,\"error\":\"Forbidden\",\"message\":\"Acesso negado\"}");
                     }))
             .authorizeHttpRequests(auth -> auth
-                    .requestMatchers("/api/health", "/api/auth/register",
-                            "/api/auth/login", "/api/categorias", "/api/prioridades")
+                    .requestMatchers("/", "/index.html", "/favicon.ico", "/error",
+                            "/api/health", "/api/auth/register", "/api/auth/login")
+                    .permitAll()
+                    .requestMatchers(HttpMethod.GET, "/api/categorias", "/api/prioridades")
                     .permitAll()
                     .requestMatchers(HttpMethod.POST, "/api/categorias").hasRole("ADMIN")
                     .requestMatchers("/api/utilizadores/**").hasRole("ADMIN")
-                    .requestMatchers("/api/auth/logout", "/api/auth/me",
-                            "/api/tarefas/**")
+                    .requestMatchers("/api/auth/logout", "/api/auth/me", "/api/tarefas/**")
                     .authenticated()
                     .anyRequest().authenticated())
             .addFilterBefore(jwtAuthenticationFilter,
@@ -64,14 +68,28 @@ public class SecurityConfig {
     }
 
     @Bean
+    public UserDetailsService userDetailsService() {
+        // Prevents Spring Boot from creating a default in-memory user; all auth uses JWT.
+        return username -> {
+            throw new UsernameNotFoundException("Autenticação via /api/auth/login (JWT)");
+        };
+    }
+
+    @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        // Allow local clients and document that production origins must be restricted in deployment.
+        // Allow local and deployed HTTPS clients.
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(List.of(
-                "http://localhost", "http://localhost:8080",
-                "http://127.0.0.1", "http://127.0.0.1:8080"));
+        configuration.setAllowedOriginPatterns(List.of(
+                "http://localhost:*",
+                "http://127.0.0.1:*",
+                "https://*.up.railway.app",
+                "https://*.ondigitalocean.app",
+                "https://*.onrender.com",
+                "https://*.ngrok-free.dev",
+                "https://*.ngrok-free.app",
+                "https://junqueiradeveduardo.github.io"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "ngrok-skip-browser-warning"));
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
         return source;

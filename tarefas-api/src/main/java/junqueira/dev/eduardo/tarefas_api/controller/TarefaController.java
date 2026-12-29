@@ -15,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -22,6 +23,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/tarefas")
+@Transactional(readOnly = true)
 public class TarefaController {
 
     private final TarefaRepository tarefaRepository;
@@ -51,8 +53,9 @@ public class TarefaController {
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<TarefaResponse> create(Authentication authentication,
-                                                  @Valid @RequestBody TarefaRequest request) {
+                                                 @Valid @RequestBody TarefaRequest request) {
         // Every created task belongs to the authenticated principal.
         Utilizador utilizador = currentUser(authentication);
         Tarefa tarefa = new Tarefa();
@@ -66,6 +69,7 @@ public class TarefaController {
     }
 
     @PutMapping("/{id}")
+    @Transactional
     public TarefaResponse update(Authentication authentication,
                                  @PathVariable Integer id,
                                  @Valid @RequestBody TarefaRequest request) {
@@ -81,6 +85,7 @@ public class TarefaController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
+    @Transactional
     public ResponseEntity<Void> delete(@PathVariable Integer id) {
         // Delete is method-guarded and also restricted in SecurityConfig.
         if (!tarefaRepository.existsById(id)) {

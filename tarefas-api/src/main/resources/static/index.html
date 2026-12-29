@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestão de Tarefas — API REST (Spring Boot + JWT)</title>
+    <style>
+        :root {
+            --crimson: #9E1B25;
+            --crimson-dark: #7D141C;
+            --teal: #1F7A8C;
+            --bg: #F4F6F8;
+            --card: #FFFFFF;
+            --border: #DCE1E7;
+            --text: #1F2933;
+            --muted: #616E7C;
+            --ok: #1E7E34;
+            --err: #C62828;
+            --warn: #B45309;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+        }
+        header {
+            background: var(--crimson);
+            color: #fff;
+            padding: 14px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+        }
+        header h1 { font-size: 1.15rem; font-weight: 600; letter-spacing: 0.2px; }
+        header .sub { font-size: 0.8rem; opacity: 0.88; }
+        .user-bar { display: flex; align-items: center; gap: 10px; font-size: 0.9rem; }
+        .badge {
+            display: inline-block; padding: 3px 9px; border-radius: 999px;
+            font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+        }
+        .badge-admin { background: #fff; color: var(--crimson); }
+        .badge-user { background: var(--teal); color: #fff; }
+        .badge-cat { background: #E6F4F7; color: var(--teal); }
+        .badge-prio { background: #FCE8EA; color: var(--crimson); }
+        .badge-done { background: #E6F4EA; color: var(--ok); }
+        .badge-open { background: #FEF3C7; color: var(--warn); }
+        .container { max-width: 1120px; margin: 28px auto; padding: 0 18px; }
+        .hidden { display: none !important; }
+        .card {
+            background: var(--card); border: 1px solid var(--border);
+            border-radius: 10px; padding: 20px; margin-bottom: 18px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+        }
+        .card h2 { font-size: 1.05rem; margin-bottom: 14px; color: var(--crimson); }
+        .auth-wrap { max-width: 440px; margin: 48px auto; }
+        .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
+        .tab-btn {
+            flex: 1; background: none; border: none; padding: 10px;
+            font-size: 0.95rem; font-weight: 600; color: var(--muted);
+            cursor: pointer; border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active { color: var(--crimson); border-bottom-color: var(--crimson); }
+        label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
+        input, select, textarea {
+            width: 100%; padding: 9px 11px; margin-bottom: 12px;
+            border: 1px solid var(--border); border-radius: 6px;
+            font-size: 0.92rem; font-family: inherit; background: #fff;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--teal); }
+        textarea { resize: vertical; min-height: 68px; }
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center;
+            padding: 9px 15px; border-radius: 6px; border: none;
+            font-size: 0.88rem; font-weight: 600; cursor: pointer;
+        }
+        .btn-primary { background: var(--crimson); color: #fff; }
+        .btn-primary:hover { background: var(--crimson-dark); }
+        .btn-teal { background: var(--teal); color: #fff; }
+        .btn-teal:hover { background: #165E6D; }
+        .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
+        .btn-outline:hover { background: #F0F2F5; }
+        .btn-danger { background: #DC2626; color: #fff; }
+        .btn-danger:hover { background: #B91C1C; }
+        .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
+        .btn-full { width: 100%; }
+        .alert { padding: 10px 14px; border-radius: 6px; margin-bottom: 14px; font-size: 0.88rem; font-weight: 500; }
+        .alert-err { background: #FEE2E2; color: var(--err); border: 1px solid #FCA5A5; }
+        .alert-ok { background: #DCFCE7; color: var(--ok); border: 1px solid #86EFAC; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; margin-bottom: 18px; }
+        .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+        .stat .num { font-size: 1.7rem; font-weight: 700; color: var(--crimson); }
+        .stat .lbl { font-size: 0.82rem; color: var(--muted); }
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        @media (max-width: 720px) { .grid-2 { grid-template-columns: 1fr; } }
+        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .toolbar input { max-width: 260px; margin-bottom: 0; }
+        .filter-group { display: flex; gap: 6px; flex-wrap: wrap; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+        th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+        th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px; }
+        tr.done td.title-cell { text-decoration: line-through; color: var(--muted); }
+        .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+        .empty { text-align: center; padding: 28px; color: var(--muted); }
+        .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+        .checkbox-row input { width: auto; margin: 0; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>Gestão de Tarefas</h1>
+        <div class="sub">MEEC – RINTE · Spring Boot 4.2 REST API + JWT</div>
+    </div>
+    <div id="userBar" class="user-bar hidden">
+        <span id="userLabel"></span>
+        <span id="roleBadge" class="badge"></span>
+        <button class="btn btn-outline btn-sm" onclick="logout()">Terminar Sessão</button>
+    </div>
+</header>
+
+<div class="container">
+    <div id="globalAlert" class="alert hidden"></div>
+
+    <!-- LOGIN / REGISTER -->
+    <div id="authView" class="auth-wrap">
+        <div class="card">
+            <div class="tabs">
+                <button id="tabLogin" class="tab-btn active" onclick="switchAuthTab('login')">Entrar</button>
+                <button id="tabRegister" class="tab-btn" onclick="switchAuthTab('register')">Criar Conta</button>
+            </div>
+
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <label for="loginUsername">Utilizador (username)</label>
+                <input id="loginUsername" type="text" required placeholder="ex.: admin ou eduardo" autocomplete="username">
+                <label for="loginPassword">Palavra-passe</label>
+                <input id="loginPassword" type="password" required placeholder="••••••••" autocomplete="current-password">
+                <button type="submit" class="btn btn-primary btn-full">Entrar com JWT</button>
+            </form>
+
+            <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
+                <label for="regUsername">Utilizador (username) *</label>
+                <input id="regUsername" type="text" required placeholder="ex.: ana.silva">
+                <label for="regNome">Nome completo</label>
+                <input id="regNome" type="text" placeholder="ex.: Ana Silva">
+                <div class="grid-2">
+                    <div>
+                        <label for="regEmail">Email</label>
+                        <input id="regEmail" type="email" placeholder="ana@isep.ipp.pt">
+                    </div>
+                    <div>
+                        <label for="regTelefone">Telefone</label>
+                        <input id="regTelefone" type="text" placeholder="+351912345678">
+                    </div>
+                </div>
+                <label for="regPassword">Palavra-passe *</label>
+                <input id="regPassword" type="password" required minlength="4" placeholder="mínimo 4 caracteres">
+                <button type="submit" class="btn btn-teal btn-full">Registar e Entrar</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="appView" class="hidden">
+        <div class="stats">
+            <div class="stat"><div id="statTotal" class="num">0</div><div class="lbl">Total de Tarefas</div></div>
+            <div class="stat"><div id="statOpen" class="num">0</div><div class="lbl">Pendentes</div></div>
+            <div class="stat"><div id="statDone" class="num">0</div><div class="lbl">Concluídas</div></div>
+            <div class="stat"><div id="statCats" class="num">0</div><div class="lbl">Categorias</div></div>
+        </div>
+
+        <div class="card">
+            <h2 id="taskFormTitle">Nova Tarefa</h2>
+            <form id="taskForm" onsubmit="saveTask(event)">
+                <input type="hidden" id="taskId">
+                <div class="grid-2">
+                    <div>
+                        <label for="taskTitulo">Título *</label>
+                        <input id="taskTitulo" type="text" required maxlength="100" placeholder="Ex.: Concluir testes de carga">
+                    </div>
+                    <div>
+                        <label for="taskDeadline">Prazo (Deadline)</label>
+                        <input id="taskDeadline" type="datetime-local">
+                    </div>
+                </div>
+                <label for="taskDescricao">Descrição</label>
+                <textarea id="taskDescricao" placeholder="Detalhes da tarefa..."></textarea>
+                <div class="grid-2">
+                    <div>
+                        <label for="taskCategoria">Categoria</label>
+                        <select id="taskCategoria"><option value="">— Sem categoria —</option></select>
+                    </div>
+                    <div>
+                        <label for="taskPrioridade">Prioridade</label>
+                        <select id="taskPrioridade"><option value="">— Sem prioridade —</option></select>
+                    </div>
+                </div>
+                <div class="checkbox-row">
+                    <input id="taskConcluida" type="checkbox">
+                    <label for="taskConcluida" style="margin:0;">Marcar como concluída</label>
+                </div>
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary" id="taskSubmitBtn">Criar Tarefa</button>
+                    <button type="button" class="btn btn-outline hidden" id="taskCancelBtn" onclick="resetTaskForm()">Cancelar Edição</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="toolbar">
+                <h2 style="margin:0;">Tarefas</h2>
+                <div class="filter-group">
+                    <input id="searchInput" type="text" placeholder="Pesquisar..." oninput="renderTasks()">
+                    <button class="btn btn-outline btn-sm" onclick="setFilter('all')">Todas</button>
+                    <button class="btn btn-outline btn-sm" onclick="setFilter('open')">Pendentes</button>
+                    <button class="btn btn-outline btn-sm" onclick="setFilter('done')">Concluídas</button>
+                    <button class="btn btn-teal btn-sm" onclick="loadAllData()">Atualizar</button>
+                </div>
+            </div>
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th><th>Título &amp; Descrição</th><th>Categoria</th>
+                            <th>Prioridade</th><th>Prazo</th><th>Estado</th><th>Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tasksBody"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ADMIN ONLY -->
+        <div id="adminPanel" class="hidden">
+            <div class="grid-2">
+                <div class="card">
+                    <h2>Administração · Nova Categoria</h2>
+                    <form onsubmit="createCategory(event)">
+                        <label for="catNome">Nome da Categoria *</label>
+                        <input id="catNome" type="text" required maxlength="50" placeholder="Ex.: Investigação">
+                        <label for="catDesc">Descrição</label>
+                        <input id="catDesc" type="text" maxlength="255" placeholder="Descrição breve">
+                        <button type="submit" class="btn btn-teal">Criar Categoria</button>
+                    </form>
+                </div>
+                <div class="card">
+                    <h2>Administração · Utilizadores</h2>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>ID</th><th>Username</th><th>Papel</th><th>Estado</th><th>Ação</th></tr></thead>
+                            <tbody id="usersBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const API_BASE = "";
+    let state = {
+        token: sessionStorage.getItem("jwt_token") || null,
+        user: null, tasks: [], categories: [], priorities: [], users: [], filter: "all"
+    };
+
+    function escapeHtml(str) {
+        if (str === null || str === undefined) return "";
+        return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+            .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+    }
+
+    function showAlert(msg, isError = false) {
+        const el = document.getElementById("globalAlert");
+        el.textContent = msg;
+        el.className = "alert " + (isError ? "alert-err" : "alert-ok");
+        el.classList.remove("hidden");
+        clearTimeout(window._alertTimer);
+        window._alertTimer = setTimeout(() => el.classList.add("hidden"), 5000);
+    }
+
+    async function apiFetch(path, options = {}) {
+        const headers = Object.assign({ "Content-Type": "application/json" }, options.headers || {});
+        if (state.token) headers["Authorization"] = "Bearer " + state.token;
+        const res = await fetch(API_BASE + path, { ...options, headers });
+        if (res.status === 204) return null;
+        let data = null;
+        const text = await res.text();
+        try { data = text ? JSON.parse(text) : null; } catch { data = { message: text }; }
+        if (!res.ok) {
+            const msg = (data && (data.message || data.error)) || ("Erro HTTP " + res.status);
+            if (res.status === 401 && state.token && !path.includes("/auth/login")) clearSession();
+            throw new Error(msg);
+        }
+        return data;
+    }
+
+    function switchAuthTab(tab) {
+        const isLogin = tab === "login";
+        document.getElementById("tabLogin").classList.toggle("active", isLogin);
+        document.getElementById("tabRegister").classList.toggle("active", !isLogin);
+        document.getElementById("loginForm").classList.toggle("hidden", !isLogin);
+        document.getElementById("registerForm").classList.toggle("hidden", isLogin);
+    }
+
+    async function handleLogin(e) {
+        e.preventDefault();
+        try {
+            const auth = await apiFetch("/api/auth/login", {
+                method: "POST",
+                body: JSON.stringify({
+                    username: document.getElementById("loginUsername").value.trim(),
+                    password: document.getElementById("loginPassword").value
+                })
+            });
+            setSession(auth.token);
+            showAlert("Autenticação efetuada com sucesso (" + auth.papel + ").");
+            await initAuthenticatedApp();
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    async function handleRegister(e) {
+        e.preventDefault();
+        try {
+            const auth = await apiFetch("/api/auth/register", {
+                method: "POST",
+                body: JSON.stringify({
+                    username: document.getElementById("regUsername").value.trim(),
+                    nome: document.getElementById("regNome").value.trim() || null,
+                    email: document.getElementById("regEmail").value.trim() || null,
+                    telefone: document.getElementById("regTelefone").value.trim() || null,
+                    password: document.getElementById("regPassword").value
+                })
+            });
+            setSession(auth.token);
+            showAlert("Conta criada com sucesso!");
+            await initAuthenticatedApp();
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    async function logout() {
+        try { if (state.token) await apiFetch("/api/auth/logout", { method: "POST" }); } catch (_) {}
+        clearSession();
+        showAlert("Sessão terminada e token JWT revogado na base de dados.");
+    }
+
+    function setSession(token) { state.token = token; sessionStorage.setItem("jwt_token", token); }
+    function clearSession() {
+        state.token = null; state.user = null;
+        sessionStorage.removeItem("jwt_token");
+        document.getElementById("authView").classList.remove("hidden");
+        document.getElementById("appView").classList.add("hidden");
+        document.getElementById("userBar").classList.add("hidden");
+    }
+
+    async function initAuthenticatedApp() {
+        try {
+            state.user = await apiFetch("/api/auth/me");
+            document.getElementById("authView").classList.add("hidden");
+            document.getElementById("appView").classList.remove("hidden");
+            document.getElementById("userBar").classList.remove("hidden");
+            const isAdmin = state.user.papel === "ADMIN";
+            document.getElementById("userLabel").textContent = (state.user.nome || state.user.username) + " (@" + state.user.username + ")";
+            const roleBadge = document.getElementById("roleBadge");
+            roleBadge.textContent = state.user.papel;
+            roleBadge.className = "badge " + (isAdmin ? "badge-admin" : "badge-user");
+            document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
+            await loadAllData();
+        } catch (err) {
+            clearSession();
+            showAlert("Sessão inválida ou expirada.", true);
+        }
+    }
+
+    async function loadAllData() {
+        try {
+            const [cats, prios, tasks] = await Promise.all([
+                apiFetch("/api/categorias"), apiFetch("/api/prioridades"), apiFetch("/api/tarefas")
+            ]);
+            state.categories = cats || []; state.priorities = prios || []; state.tasks = tasks || [];
+            populateSelects(); renderTasks();
+            if (state.user && state.user.papel === "ADMIN") {
+                state.users = (await apiFetch("/api/utilizadores")) || [];
+                renderUsers();
+            }
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    function populateSelects() {
+        const catSel = document.getElementById("taskCategoria");
+        const prevCat = catSel.value;
+        catSel.innerHTML = '<option value="">— Sem categoria —</option>' +
+            state.categories.map(c => `<option value="${c.id}">${escapeHtml(c.nome)}</option>`).join("");
+        catSel.value = prevCat;
+        const prioSel = document.getElementById("taskPrioridade");
+        const prevPrio = prioSel.value;
+        prioSel.innerHTML = '<option value="">— Sem prioridade —</option>' +
+            state.priorities.map(p => `<option value="${p.id}">${escapeHtml(p.nome)} (nível ${p.nivel})</option>`).join("");
+        prioSel.value = prevPrio;
+        document.getElementById("statCats").textContent = state.categories.length;
+    }
+
+    function setFilter(f) { state.filter = f; renderTasks(); }
+
+    function renderTasks() {
+        const q = (document.getElementById("searchInput").value || "").toLowerCase();
+        const isAdmin = state.user && state.user.papel === "ADMIN";
+        const doneCount = state.tasks.filter(t => t.concluida).length;
+        document.getElementById("statTotal").textContent = state.tasks.length;
+        document.getElementById("statDone").textContent = doneCount;
+        document.getElementById("statOpen").textContent = state.tasks.length - doneCount;
+
+        const filtered = state.tasks.filter(t => {
+            if (state.filter === "open" && t.concluida) return false;
+            if (state.filter === "done" && !t.concluida) return false;
+            if (q && !(t.titulo || "").toLowerCase().includes(q) && !(t.descricao || "").toLowerCase().includes(q)) return false;
+            return true;
+        });
+
+        const tbody = document.getElementById("tasksBody");
+        if (!filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="7" class="empty">Nenhuma tarefa encontrada.</td></tr>';
+            return;
+        }
+        tbody.innerHTML = filtered.map(t => `
+            <tr class="${t.concluida ? "done" : ""}">
+                <td>#${t.id}</td>
+                <td class="title-cell">
+                    <strong>${escapeHtml(t.titulo)}</strong>
+                    ${t.descricao ? `<div style="font-size:0.82rem;color:#616E7C;margin-top:2px;">${escapeHtml(t.descricao)}</div>` : ""}
+                </td>
+                <td>${t.categoria ? `<span class="badge badge-cat">${escapeHtml(t.categoria)}</span>` : "—"}</td>
+                <td>${t.prioridade ? `<span class="badge badge-prio">${escapeHtml(t.prioridade)}</span>` : "—"}</td>
+                <td style="white-space:nowrap;">${t.deadline ? escapeHtml(t.deadline.replace("T"," ").slice(0,16)) : "—"}</td>
+                <td><span class="badge ${t.concluida ? "badge-done" : "badge-open"}">${t.concluida ? "Concluída" : "Pendente"}</span></td>
+                <td>
+                    <div class="actions">
+                        <button class="btn btn-outline btn-sm" onclick="toggleTask(${t.id})">${t.concluida ? "Reabrir" : "Concluir"}</button>
+                        <button class="btn btn-outline btn-sm" onclick="editTask(${t.id})">Editar</button>
+                        ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteTask(${t.id})">Eliminar</button>` : ""}
+                    </div>
+                </td>
+            </tr>`).join("");
+    }
+
+    async function saveTask(e) {
+        e.preventDefault();
+        const id = document.getElementById("taskId").value;
+        const deadlineRaw = document.getElementById("taskDeadline").value;
+        const payload = {
+            titulo: document.getElementById("taskTitulo").value.trim(),
+            descricao: document.getElementById("taskDescricao").value.trim() || null,
+            categoriaId: document.getElementById("taskCategoria").value ? Number(document.getElementById("taskCategoria").value) : null,
+            prioridadeId: document.getElementById("taskPrioridade").value ? Number(document.getElementById("taskPrioridade").value) : null,
+            concluida: document.getElementById("taskConcluida").checked,
+            deadline: deadlineRaw ? (deadlineRaw.length === 16 ? deadlineRaw + ":00" : deadlineRaw) : null
+        };
+        try {
+            if (id) {
+                await apiFetch("/api/tarefas/" + id, { method: "PUT", body: JSON.stringify(payload) });
+                showAlert("Tarefa #" + id + " atualizada.");
+            } else {
+                await apiFetch("/api/tarefas", { method: "POST", body: JSON.stringify(payload) });
+                showAlert("Tarefa criada com sucesso!");
+            }
+            resetTaskForm(); await loadAllData();
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    function editTask(id) {
+        const t = state.tasks.find(x => x.id === id); if (!t) return;
+        document.getElementById("taskId").value = t.id;
+        document.getElementById("taskTitulo").value = t.titulo || "";
+        document.getElementById("taskDescricao").value = t.descricao || "";
+        document.getElementById("taskCategoria").value = t.categoriaId || "";
+        document.getElementById("taskPrioridade").value = t.prioridadeId || "";
+        document.getElementById("taskConcluida").checked = !!t.concluida;
+        document.getElementById("taskDeadline").value = t.deadline ? t.deadline.slice(0,16) : "";
+        document.getElementById("taskFormTitle").textContent = "Editar Tarefa #" + t.id;
+        document.getElementById("taskSubmitBtn").textContent = "Guardar Alterações";
+        document.getElementById("taskCancelBtn").classList.remove("hidden");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function resetTaskForm() {
+        document.getElementById("taskForm").reset();
+        document.getElementById("taskId").value = "";
+        document.getElementById("taskFormTitle").textContent = "Nova Tarefa";
+        document.getElementById("taskSubmitBtn").textContent = "Criar Tarefa";
+        document.getElementById("taskCancelBtn").classList.add("hidden");
+    }
+
+    async function toggleTask(id) {
+        const t = state.tasks.find(x => x.id === id); if (!t) return;
+        try {
+            await apiFetch("/api/tarefas/" + id, {
+                method: "PUT",
+                body: JSON.stringify({
+                    titulo: t.titulo, descricao: t.descricao, categoriaId: t.categoriaId,
+                    prioridadeId: t.prioridadeId, concluida: !t.concluida, deadline: t.deadline
+                })
+            });
+            await loadAllData();
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    async function deleteTask(id) {
+        if (!confirm("Eliminar permanentemente a tarefa #" + id + "?")) return;
+        try { await apiFetch("/api/tarefas/" + id, { method: "DELETE" }); showAlert("Tarefa #" + id + " eliminada."); await loadAllData(); }
+        catch (err) { showAlert(err.message, true); }
+    }
+
+    async function createCategory(e) {
+        e.preventDefault();
+        try {
+            await apiFetch("/api/categorias", {
+                method: "POST",
+                body: JSON.stringify({
+                    nome: document.getElementById("catNome").value.trim(),
+                    descricao: document.getElementById("catDesc").value.trim() || null
+                })
+            });
+            e.target.reset(); showAlert("Categoria criada com sucesso."); await loadAllData();
+        } catch (err) { showAlert(err.message, true); }
+    }
+
+    function renderUsers() {
+        document.getElementById("usersBody").innerHTML = state.users.map(u => `
+            <tr>
+                <td>#${u.id}</td>
+                <td><strong>${escapeHtml(u.username)}</strong><br><small style="color:#616E7C;">${escapeHtml(u.email || "")}</small></td>
+                <td><span class="badge ${u.papel === "ADMIN" ? "badge-prio" : "badge-cat"}">${escapeHtml(u.papel)}</span></td>
+                <td>${escapeHtml(u.estado || "ATIVO")}</td>
+                <td>${u.id !== state.user.id
+                    ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${escapeHtml(u.username)}')">Eliminar</button>`
+                    : '<span style="font-size:0.78rem;color:#616E7C;">(tu)</span>'}</td>
+            </tr>`).join("");
+    }
+
+    async function deleteUser(id, uname) {
+        if (!confirm("Eliminar o utilizador @" + uname + " e todas as suas tarefas?")) return;
+        try { await apiFetch("/api/utilizadores/" + id, { method: "DELETE" }); showAlert("Utilizador @" + uname + " eliminado."); await loadAllData(); }
+        catch (err) { showAlert(err.message, true); }
+    }
+
+    if (state.token) initAuthenticatedApp();
+</script>
+</body>
+</html>

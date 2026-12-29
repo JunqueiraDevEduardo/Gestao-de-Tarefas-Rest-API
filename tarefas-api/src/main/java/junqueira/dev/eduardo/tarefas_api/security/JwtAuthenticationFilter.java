@@ -30,23 +30,31 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         this.jwtService = jwtService;
         this.tokenRepository = tokenRepository;
     }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request,
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
-        // Read the Bearer token only when Authorization has the expected prefix.
         String authorization = request.getHeader("Authorization");
+        System.out.println("[JWT DEBUG] uri=" + request.getRequestURI()
+                + " hasAuth=" + (authorization != null)
+                + " startsBearer=" + (authorization != null && authorization.startsWith("Bearer ")));
+
         if (authorization == null || !authorization.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        String token = authorization.substring(7);
-        if (jwtService.isTokenValid(token)
-                && SecurityContextHolder.getContext().getAuthentication() == null) {
-            // The database record must exist and must be neither revoked nor expired.
-            TokenAutenticacao storedToken = tokenRepository.findByToken(token).orElse(null);
+        String token = authorization.substring(7).trim();
+        boolean valid = jwtService.isTokenValid(token);
+        TokenAutenticacao storedToken = tokenRepository.findByToken(token).orElse(null);
+        System.out.println("[JWT DEBUG] valid=" + valid
+                + " authNull=" + (SecurityContextHolder.getContext().getAuthentication() == null)
+                + " stored=" + (storedToken != null)
+                + " usado=" + (storedToken != null ? storedToken.getUsado() : "null")
+                + " expiraEm=" + (storedToken != null ? storedToken.getExpiraEm() : "null")
+                + " nowUtc=" + LocalDateTime.now(ZoneOffset.UTC));
+
+        if (valid && SecurityContextHolder.getContext().getAuthentication() == null) {
             if (storedToken != null
                     && !Boolean.TRUE.equals(storedToken.getUsado())
                     && storedToken.getExpiraEm().isAfter(LocalDateTime.now(ZoneOffset.UTC))) {
@@ -55,10 +63,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 List<SimpleGrantedAuthority> authorities =
                         List.of(new SimpleGrantedAuthority("ROLE_" + role));
 
-                // Set an authenticated principal for Spring Security method/route authorization.
                 UsernamePasswordAuthenticationToken authentication =
-                        new UsernamePasswordAuthenticationToken(
-                                username, null, authorities);
+                        new UsernamePasswordAuthenticationToken(username, null, authorities);
                 authentication.setDetails(
                         new WebAuthenticationDetailsSource().buildDetails(request));
                 SecurityContextHolder.getContext().setAuthentication(authentication);
