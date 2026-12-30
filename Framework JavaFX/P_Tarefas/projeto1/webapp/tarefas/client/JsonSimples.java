@@ -1,122 +1,181 @@
+// JsonSimples.java - Zero-dependency JSON reader and serializer used by the JavaFX desktop client.
 
-// Analisador de JSON, nomeado de JsonSimples, em vez de importar bibliotecas, como Gson ou Jackson, optei por 
-//escrever um analisador recursivo de JSON.
-
-//Bibliotecas, List para arrays, Map para Objetos
+// Import Java collections used to represent parsed JSON arrays and objects.
 import java.util.ArrayList;
-import java.util.LinkedHashMap;//LinkedHasMap em vez do HashMap comum
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-
+// Lightweight recursive-descent JSON parser and Map-to-JSON serializer.
 public class JsonSimples {
-	
+
+    // Raw JSON text currently being parsed.
     private final String s;
-	//cursor i que irá analisar
+    // Current character cursor position inside the raw JSON string.
     private int i = 0;
 
-//construtor que analisa diretamente sobre a String original s
+    // Private constructor initializing the parser state for a single JSON string.
     private JsonSimples(String s) {
         this.s = s;
     }
 
-//método estático ler, que garante que o analisador JsonSimples seja criado e usado uma só vez
+    // Parse a JSON string into Java Maps, Lists, Strings, Numbers, Booleans, or null.
     public static Object ler(String texto) {
+        // Return null safely for empty or whitespace-only payloads (e.g., HTTP 204).
+        if (texto == null || texto.isBlank()) return null;
+        // Start recursive-descent parsing from the root JSON value.
         return new JsonSimples(texto).valor();
     }
-//Cria e pede um único valor no topo (objeto,array,texto,número,etc...)
+
+    // Serialize a Java Map<String, ?> into a RFC 8259-compliant JSON object string.
+    public static String escrever(Map<String, ?> dados) {
+        // Open JSON object brace.
+        StringBuilder sb = new StringBuilder("{");
+        // Track whether the current entry is the first key-value pair (to insert commas properly).
+        boolean primeiro = true;
+        // Iterate over each map entry in deterministic order.
+        for (Map.Entry<String, ?> e : dados.entrySet()) {
+            // Append comma separator before every entry after the first.
+            if (!primeiro) sb.append(',');
+            primeiro = false;
+            // Write escaped key name wrapped in double quotes followed by colon.
+            sb.append('"').append(escapar(e.getKey())).append("\":");
+            // Read entry value to determine its JSON representation.
+            Object v = e.getValue();
+            if (v == null) {
+                // Serialize Java null as JSON literal null.
+                sb.append("null");
+            } else if (v instanceof Boolean || v instanceof Number) {
+                // Serialize booleans and numbers unquoted.
+                sb.append(v);
+            } else {
+                // Serialize all other values as escaped JSON strings.
+                sb.append('"').append(escapar(v.toString())).append('"');
+            }
+        }
+        // Close JSON object brace and return resulting string.
+        sb.append('}');
+        return sb.toString();
+    }
+
+    // Escape special characters inside JSON strings (quotes, backslashes, and control characters).
+    private static String escapar(String texto) {
+        StringBuilder sb = new StringBuilder();
+        // Inspect every character sequentially.
+        for (int k = 0; k < texto.length(); k++) {
+            char c = texto.charAt(k);
+            // Replace characters that require JSON backslash escaping.
+            switch (c) {
+                case '"' -> sb.append("\\\"");
+                case '\\' -> sb.append("\\\\");
+                case '\n' -> sb.append("\\n");
+                case '\r' -> sb.append("\\r");
+                case '\t' -> sb.append("\\t");
+                default -> sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    // Dispatch parsing based on the next non-whitespace token character.
     private Object valor() {
-		//avança espaços, caracteres, objetos, etc ...
         espacos();
         char c = s.charAt(i);
+        // Dispatch objects, arrays, strings, boolean/null literals, or numbers.
         if (c == '{') return objeto();
         if (c == '[') return lista();
         if (c == '"') return texto();
         if (s.startsWith("true", i)) { i += 4; return Boolean.TRUE; }
         if (s.startsWith("false", i)) { i += 5; return Boolean.FALSE; }
         if (s.startsWith("null", i)) { i += 4; return null; }
-		//Se não for nenhum só pode ser um número
         return numero();
     }
 
-//Leitura de Map para objetos
+    // Parse a JSON object "{ key: value, ... }" into a LinkedHashMap preserving key order.
     private Map<String, Object> objeto() {
-        Map<String, Object> m = new LinkedHashMap<>();//guarda os pares chave valor
+        Map<String, Object> m = new LinkedHashMap<>();
+        // Consume opening '{'.
         i++;
         espacos();
-        if (s.charAt(i) == '}') { i++; return m; }//percorre {}
-		// ciclo guarda os pares chave valor
+        // Handle empty JSON object "{}".
+        if (s.charAt(i) == '}') { i++; return m; }
+        // Parse key-value pairs until closing '}'.
         while (true) {
             espacos();
+            // Parse the string key.
             String chave = texto();
             espacos();
+            // Consume separating ':'.
             i++;
-			//recursão  um valor pode ser outro objeto ou lista, que por sua vez chama valor() de novo
+            // Recursively parse the associated JSON value.
             m.put(chave, valor());
             espacos();
+            // Consume ',' to continue or '}' to terminate the object.
             if (s.charAt(i++) == '}') return m;
         }
     }
 
-//Leitura de List para Arrays
+    // Parse a JSON array "[ value, ... ]" into an ArrayList.
     private List<Object> lista() {
-		//guarda o objeto
         List<Object> l = new ArrayList<>();
-		//percorre os valores
+        // Consume opening '['.
         i++;
         espacos();
-		//começa a percorrer com ]
+        // Handle empty JSON array "[]".
         if (s.charAt(i) == ']') { i++; return l; }
+        // Parse elements until closing ']'.
         while (true) {
+            // Recursively parse next array element.
             l.add(valor());
             espacos();
-		//acaba de percorrer com ]
+            // Consume ',' to continue or ']' to terminate the array.
             if (s.charAt(i++) == ']') return l;
         }
     }
-//Leitura de uma String JSON
+
+    // Parse a double-quoted JSON string, decoding standard and hex Unicode escape sequences.
     private String texto() {
-		// guarda a String
         StringBuilder sb = new StringBuilder();
-		//lê a string JSON 
+        // Consume opening '"'.
         i++;
         while (true) {
             char c = s.charAt(i++);
-            if (c == '"') return sb.toString();//acumula caracteres até à aspa de acabar '
-            //verifica se existe mudança de linha, tabulação ou código hexadecimal através de '\\'
-			if (c == '\\') {
+            // Terminate string upon unescaped closing quote.
+            if (c == '"') return sb.toString();
+            if (c == '\\') {
+                // Decode escaped character immediately following backslash.
                 char e = s.charAt(i++);
                 switch (e) {
-					//leitura de 4 caracteres
                     case 'n' -> sb.append('\n');
                     case 'r' -> sb.append('\r');
                     case 't' -> sb.append('\t');
                     case 'u' -> {
-						//converter de base 16 para o caracter correspondente
+                        // Parse 4-digit hexadecimal Unicode code point.
                         sb.append((char) Integer.parseInt(s.substring(i, i + 4), 16));
                         i += 4;
                     }
-					//corresponde a '\\\' ou mais 
                     default -> sb.append(e);
                 }
             } else {
+                // Append ordinary literal character.
                 sb.append(c);
             }
         }
     }
-//Leitura de Números
+
+    // Parse an integer or floating-point JSON number into Long or Double.
     private Number numero() {
         int ini = i;
-		//o cursor avança enquanto encontrar dígitos, sinais ponto ou expoente
+        // Advance cursor across all valid numeric characters.
         while (i < s.length() && "+-0123456789.eE".indexOf(s.charAt(i)) >= 0) i++;
-        String n = s.substring(ini, i);// guarda o valor
-		//decisão de que valor de ponto ou expoente  terá
+        String n = s.substring(ini, i);
+        // Return Double for decimals/scientific notation, otherwise Long.
         if (n.contains(".") || n.contains("e") || n.contains("E")) return Double.valueOf(n);
         return Long.valueOf(n);
     }
-//leitura de espaços
+
+    // Advance the cursor past any whitespace characters.
     private void espacos() {
-		//salta espaços em branco, chamado sempre que tiver espaço entre cada elemento , para que o JSON seja lido da mesma maneira
         while (i < s.length() && Character.isWhitespace(s.charAt(i))) i++;
     }
 }
