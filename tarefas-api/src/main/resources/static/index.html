@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Task Management — Spring Boot 4.2 REST API &amp; JWT</title>
     <style>
+        /* Theme design tokens: institutional blue palette and semantic status colors */
         :root {
             --primary: #1D4ED8;
             --primary-dark: #1E3A8A;
@@ -27,6 +28,7 @@
             color: var(--text);
             min-height: 100vh;
         }
+        /* Top navigation header bar with language switcher and session controls */
         header {
             background: linear-gradient(135deg, #1E3A8A 0%, #1D4ED8 100%);
             color: #fff;
@@ -66,6 +68,7 @@
         .badge-inactive { background: #FEE2E2; color: var(--err); }
         .badge-creator { background: #F1F5F9; color: #334155; text-transform: none; }
 
+        /* Centered responsive page container */
         .container { max-width: 1160px; margin: 28px auto; padding: 0 18px; }
         .hidden { display: none !important; }
 
@@ -76,6 +79,7 @@
         }
         .card h2 { font-size: 1.05rem; margin-bottom: 14px; color: var(--primary); }
 
+        /* Two-column login/registration and technical-context layout */
         .auth-grid {
             display: grid;
             grid-template-columns: minmax(310px, 430px) 1fr;
@@ -102,6 +106,7 @@
             border: 1px solid var(--border); border-radius: 8px;
             font-size: 0.8rem; color: var(--muted); line-height: 1.45;
         }
+        /* Full-width login attribution footer with GitHub repository link */
         .auth-footer {
             grid-column: 1 / -1;
             text-align: center;
@@ -120,6 +125,7 @@
         }
         .auth-footer a:hover { text-decoration: underline; }
 
+        /* Shared form controls and accessible focus highlights */
         label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
         input, select, textarea {
             width: 100%; padding: 9px 11px; margin-bottom: 12px;
@@ -129,12 +135,14 @@
         input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
         textarea { resize: vertical; min-height: 68px; }
 
+        /* Reusable button variants (primary, teal, success, warning, outline) */
         .btn {
             display: inline-flex; align-items: center; justify-content: center;
             padding: 9px 15px; border-radius: 6px; border: none;
             font-size: 0.88rem; font-weight: 600; cursor: pointer;
             transition: background 0.15s;
         }
+        .btn:disabled { opacity: 0.45; cursor: not-allowed; }
         .btn-primary { background: var(--primary); color: #fff; }
         .btn-primary:hover { background: var(--primary-dark); }
         .btn-teal { background: var(--teal); color: #fff; }
@@ -152,6 +160,7 @@
         .alert-err { background: #FEE2E2; color: var(--err); border: 1px solid #FCA5A5; }
         .alert-ok { background: #DCFCE7; color: var(--ok); border: 1px solid #86EFAC; }
 
+        /* Responsive KPI summary card strip */
         .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 14px; margin-bottom: 18px; }
         .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
         .stat .num { font-size: 1.7rem; font-weight: 700; color: var(--primary); }
@@ -164,16 +173,35 @@
             header { padding: 12px 14px; }
             .container { margin: 16px auto; padding: 0 12px; }
             .card { padding: 16px; }
-            .toolbar input { max-width: 100%; }
+            .toolbar input, .toolbar select { max-width: 100%; }
         }
 
         .toolbar {
             display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
             justify-content: space-between; margin-bottom: 12px;
         }
-        .toolbar input { max-width: 260px; margin-bottom: 0; }
+        .toolbar input { max-width: 240px; margin-bottom: 0; }
+        .toolbar select { width: auto; max-width: 210px; margin-bottom: 0; padding: 6px 10px; font-size: 0.82rem; }
         .filter-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .group-toggle {
+            display: inline-flex; align-items: center; gap: 5px;
+            margin: 0; font-size: 0.78rem; font-weight: 600; color: var(--muted);
+            background: #F8FAFC; border: 1px solid var(--border);
+            padding: 5px 9px; border-radius: 6px; cursor: pointer; user-select: none;
+        }
+        .group-toggle input { width: auto; margin: 0; cursor: pointer; }
+        .badge-dup {
+            background: #DBEAFE; color: var(--primary-dark);
+            margin-left: 6px; cursor: pointer; font-size: 0.72rem;
+        }
+        .pagination-bar {
+            display: flex; align-items: center; justify-content: space-between;
+            flex-wrap: wrap; gap: 10px; margin-top: 14px; padding-top: 12px;
+            border-top: 1px solid var(--border); font-size: 0.84rem; color: var(--muted);
+        }
+        .pagination-actions { display: flex; align-items: center; gap: 8px; }
 
+        /* Responsive task and user administration tables */
         table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
         th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
         th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px; }
@@ -187,6 +215,7 @@
 </head>
 <body>
 
+<!-- Global header with application title, trilingual selector (EN/PT/ES), and logout controls -->
 <header>
     <div>
         <h1 data-i18n="appTitle">Task Management</h1>
@@ -266,7 +295,7 @@
         </footer>
     </div>
 
-    <!-- DASHBOARD -->
+    <!-- AUTHENTICATED DASHBOARD: KPIs, Task Editor, Task Table, and Admin Panel -->
     <div id="appView" class="hidden">
         <div class="stats">
             <div class="stat"><div id="statTotal" class="num">0</div><div class="lbl" data-i18n="statTotal">Total Tasks</div></div>
@@ -316,7 +345,12 @@
             <div class="toolbar">
                 <h2 style="margin:0;" data-i18n="tasksTitle">Tasks</h2>
                 <div class="filter-group">
-                    <input id="searchInput" type="text" placeholder="Search by title, description, or creator..." oninput="renderTasks()">
+                    <input id="searchInput" type="text" placeholder="Search by title, description, or creator..." oninput="onSearchInput()">
+                    <select id="creatorFilter" class="hidden" onchange="onCreatorFilterChange()"></select>
+                    <label class="group-toggle">
+                        <input id="groupToggle" type="checkbox" checked onchange="onGroupToggle()">
+                        <span data-i18n="groupDuplicates">Group identical</span>
+                    </label>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('all')" data-i18n="filterAll">All</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('open')" data-i18n="filterOpen">Pending</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('done')" data-i18n="filterDone">Completed</button>
@@ -339,6 +373,13 @@
                     </thead>
                     <tbody id="tasksBody"></tbody>
                 </table>
+            </div>
+            <div id="paginationBar" class="pagination-bar hidden">
+                <span id="paginationInfo"></span>
+                <div class="pagination-actions">
+                    <button id="prevPageBtn" class="btn btn-outline btn-sm" onclick="changePage(-1)" data-i18n="prevPage">← Previous</button>
+                    <button id="nextPageBtn" class="btn btn-outline btn-sm" onclick="changePage(1)" data-i18n="nextPage">Next →</button>
+                </div>
             </div>
         </div>
 
@@ -377,8 +418,10 @@
 </div>
 
 <script>
+    // Relative API base path so static UI works identically on localhost and Railway HTTPS.
     const API_BASE = "";
 
+    // Trilingual UI dictionary: English (default), European Portuguese (PT-PT), and Latin American Spanish (ES).
     const I18N = {
         en: {
             pageTitle: "Task Management — Spring Boot 4.2 REST API & JWT",
@@ -429,6 +472,14 @@
             filterAll: "All",
             filterOpen: "Pending",
             filterDone: "Completed",
+            allCreators: "All Creators",
+            groupDuplicates: "Group identical",
+            prevPage: "← Previous",
+            nextPage: "Next →",
+            pageLabel: "Page",
+            ofLabel: "of",
+            rowsLabel: "rows",
+            groupedTooltip: "Click to ungroup and inspect all copies",
             btnRefresh: "Refresh",
             thTitleDesc: "Title & Description",
             thCreator: "Creator",
@@ -519,6 +570,14 @@
             filterAll: "Todas",
             filterOpen: "Pendentes",
             filterDone: "Concluídas",
+            allCreators: "Todos os Criadores",
+            groupDuplicates: "Agrupar duplicadas",
+            prevPage: "← Anterior",
+            nextPage: "Seguinte →",
+            pageLabel: "Página",
+            ofLabel: "de",
+            rowsLabel: "linhas",
+            groupedTooltip: "Clique para desagrupar e ver todas as cópias",
             btnRefresh: "Atualizar",
             thTitleDesc: "Título e Descrição",
             thCreator: "Criador",
@@ -609,6 +668,14 @@
             filterAll: "Todas",
             filterOpen: "Pendientes",
             filterDone: "Completadas",
+            allCreators: "Todos los Creadores",
+            groupDuplicates: "Agrupar duplicadas",
+            prevPage: "← Anterior",
+            nextPage: "Siguiente →",
+            pageLabel: "Página",
+            ofLabel: "de",
+            rowsLabel: "filas",
+            groupedTooltip: "Haga clic para desagrupar y ver todas las copias",
             btnRefresh: "Actualizar",
             thTitleDesc: "Título y Descripción",
             thCreator: "Creador",
@@ -652,6 +719,7 @@
         }
     };
 
+    // Client-side translation map converting Portuguese backend error messages into the active UI language.
     const BACKEND_ERRORS = {
         en: {
             "Credenciais inválidas": "Invalid credentials.",
@@ -681,12 +749,15 @@
         }
     };
 
+    // Centralized reactive front-end state (persisting language in localStorage and JWT in sessionStorage).
     let state = {
         lang: localStorage.getItem("gt_lang") || "en",
         token: sessionStorage.getItem("jwt_token") || null,
-        user: null, tasks: [], categories: [], priorities: [], users: [], filter: "all"
+        user: null, tasks: [], categories: [], priorities: [], users: [],
+        filter: "all", creatorFilter: "", groupDuplicates: true, page: 1, pageSize: 15
     };
 
+    // Look up a localized UI label by key, falling back safely to English.
     function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key; }
     function translateRole(papel) { return String(papel || "").toUpperCase() === "ADMIN" ? t("roleAdmin") : t("roleUser"); }
     function isActiveState(estado) { return String(estado || "ATIVO").toUpperCase() === "ATIVO"; }
@@ -695,12 +766,14 @@
         return (BACKEND_ERRORS[state.lang] && BACKEND_ERRORS[state.lang][msg]) ? BACKEND_ERRORS[state.lang][msg] : msg;
     }
 
+    // Switch active UI language (en, pt, es), persist preference, and re-render visible text.
     function setLang(lang) {
         state.lang = (lang === "pt" || lang === "es") ? lang : "en";
         localStorage.setItem("gt_lang", state.lang);
         applyLanguage();
     }
 
+    // Synchronize document lang attribute, static data-i18n nodes, placeholders, and dynamic tables.
     function applyLanguage() {
         document.documentElement.lang = state.lang === "pt" ? "pt-PT" : (state.lang === "es" ? "es-419" : "en");
         document.title = t("pageTitle");
@@ -715,17 +788,20 @@
         populateSelects();
         if (state.user) {
             document.getElementById("roleBadge").textContent = translateRole(state.user.papel);
+            if (state.user.papel === "ADMIN") populateCreatorFilter();
             renderTasks();
             if (state.user.papel === "ADMIN") renderUsers();
         }
     }
 
+    // Escape HTML metacharacters before template interpolation to prevent XSS injection.
     function escapeHtml(str) {
         if (str === null || str === undefined) return "";
         return String(str).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
             .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
     }
 
+    // Display a temporary green confirmation or red error banner for 5 seconds.
     function showAlert(msg, isError = false) {
         const el = document.getElementById("globalAlert");
         el.textContent = isError ? translateError(msg) : msg;
@@ -735,6 +811,7 @@
         window._alertTimer = setTimeout(() => el.classList.add("hidden"), 5000);
     }
 
+    // Wrapper around fetch() attaching UTF-8 JSON headers, Bearer JWT, and automatic HTTP 401 session cleanup.
     async function apiFetch(path, options = {}) {
         const headers = Object.assign({ "Content-Type": "application/json", "ngrok-skip-browser-warning": "true" }, options.headers || {});
         if (state.token) headers["Authorization"] = "Bearer " + state.token;
@@ -751,6 +828,7 @@
         return data;
     }
 
+    // Toggle between the Sign In and Register Account tabs on the authentication card.
     function switchAuthTab(tab) {
         const isLogin = tab === "login";
         document.getElementById("tabLogin").classList.toggle("active", isLogin);
@@ -759,6 +837,7 @@
         document.getElementById("registerForm").classList.toggle("hidden", isLogin);
     }
 
+    // Submit login credentials to POST /api/auth/login, store JWT, and load the dashboard.
     async function handleLogin(e) {
         e.preventDefault();
         try {
@@ -775,6 +854,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Submit self-registration form to POST /api/auth/register, store JWT, and sign in immediately.
     async function handleRegister(e) {
         e.preventDefault();
         try {
@@ -794,12 +874,14 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Revoke the current JWT in MySQL via POST /api/auth/logout and clear client session state.
     async function logout() {
         try { if (state.token) await apiFetch("/api/auth/logout", { method: "POST" }); } catch (_) {}
         clearSession();
         showAlert(t("msgLogoutOk"));
     }
 
+    // Persist the active Bearer JWT in sessionStorage for the current browser tab.
     function setSession(token) { state.token = token; sessionStorage.setItem("jwt_token", token); }
     function clearSession() {
         state.token = null; state.user = null;
@@ -809,6 +891,7 @@
         document.getElementById("userBar").classList.add("hidden");
     }
 
+    // Verify the active JWT via GET /api/auth/me, adapt UI to RBAC role, and fetch initial datasets.
     async function initAuthenticatedApp() {
         try {
             state.user = await apiFetch("/api/auth/me");
@@ -822,17 +905,23 @@
             roleBadge.className = "badge " + (isAdmin ? "badge-admin" : "badge-user");
             document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
             document.getElementById("thCreator").classList.toggle("hidden", !isAdmin);
+            document.getElementById("creatorFilter").classList.toggle("hidden", !isAdmin);
+            state.creatorFilter = "";
+            state.page = 1;
             await loadAllData();
         } catch (err) { clearSession(); showAlert(t("msgSessionExpired"), true); }
     }
 
+    // Fetch categories, priorities, tasks, and (for ADMIN) registered users concurrently.
     async function loadAllData() {
         try {
             const [cats, prios, tasks] = await Promise.all([
                 apiFetch("/api/categorias"), apiFetch("/api/prioridades"), apiFetch("/api/tarefas")
             ]);
             state.categories = cats || []; state.priorities = prios || []; state.tasks = tasks || [];
-            populateSelects(); renderTasks();
+            populateSelects();
+            if (state.user && state.user.papel === "ADMIN") populateCreatorFilter();
+            renderTasks();
             if (state.user && state.user.papel === "ADMIN") {
                 state.users = (await apiFetch("/api/utilizadores")) || [];
                 renderUsers();
@@ -840,6 +929,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Populate category and priority dropdown selectors while preserving current user selection.
     function populateSelects() {
         const catSel = document.getElementById("taskCategoria");
         const prevCat = catSel.value;
@@ -854,8 +944,47 @@
         document.getElementById("statCats").textContent = state.categories.length;
     }
 
-    function setFilter(f) { state.filter = f; renderTasks(); }
+    // Build the Admin creator filter dropdown showing task counts per creator username.
+    function populateCreatorFilter() {
+        const sel = document.getElementById("creatorFilter");
+        const counts = new Map();
+        state.tasks.forEach(item => {
+            const key = item.criador ? ("@" + item.criador) : ("#" + item.utilizadorId);
+            counts.set(key, (counts.get(key) || 0) + 1);
+        });
+        const sorted = Array.from(counts.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        sel.innerHTML = `<option value="">${escapeHtml(t("allCreators"))} (${state.tasks.length})</option>` +
+            sorted.map(([label, cnt]) => `<option value="${escapeHtml(label)}">${escapeHtml(label)} (${cnt})</option>`).join("");
+        sel.value = counts.has(state.creatorFilter) ? state.creatorFilter : "";
+        state.creatorFilter = sel.value;
+    }
 
+    // Reset to page 1 whenever search text, status filter, creator filter, or grouping changes.
+    function onSearchInput() { state.page = 1; renderTasks(); }
+    function onCreatorFilterChange() {
+        state.creatorFilter = document.getElementById("creatorFilter").value;
+        state.page = 1;
+        renderTasks();
+    }
+    function onGroupToggle() {
+        state.groupDuplicates = document.getElementById("groupToggle").checked;
+        state.page = 1;
+        renderTasks();
+    }
+    function setFilter(f) { state.filter = f; state.page = 1; renderTasks(); }
+    function changePage(delta) { state.page += delta; renderTasks(); }
+
+    // Clicking a duplicate counter badge (xN) ungroups and filters by that task title so every copy is visible.
+    function expandDuplicateGroup(taskId) {
+        const item = state.tasks.find(x => x.id === taskId);
+        state.groupDuplicates = false;
+        document.getElementById("groupToggle").checked = false;
+        if (item && item.titulo) document.getElementById("searchInput").value = item.titulo;
+        state.page = 1;
+        renderTasks();
+    }
+
+    // Filter tasks, optionally collapse identical duplicates into xN rows, paginate (15/page), and render.
     function renderTasks() {
         const q = (document.getElementById("searchInput").value || "").toLowerCase();
         const isAdmin = state.user && state.user.papel === "ADMIN";
@@ -867,25 +996,64 @@
         const filtered = state.tasks.filter(item => {
             if (state.filter === "open" && item.concluida) return false;
             if (state.filter === "done" && !item.concluida) return false;
+            const creatorLabel = item.criador ? ("@" + item.criador) : ("#" + item.utilizadorId);
+            if (isAdmin && state.creatorFilter && creatorLabel !== state.creatorFilter) return false;
             if (q && !(item.titulo || "").toLowerCase().includes(q)
                   && !(item.descricao || "").toLowerCase().includes(q)
                   && !(item.criador || "").toLowerCase().includes(q)) return false;
             return true;
         });
 
+        // Collapse identical tasks (same creator, title, description, category, priority, deadline, status) when enabled.
+        let displayRows = [];
+        if (state.groupDuplicates) {
+            const groups = new Map();
+            filtered.forEach(item => {
+                const sig = [
+                    item.utilizadorId, item.titulo || "", item.descricao || "",
+                    item.categoriaId || "", item.prioridadeId || "",
+                    item.deadline || "", !!item.concluida
+                ].join("\u001F");
+                if (groups.has(sig)) {
+                    const g = groups.get(sig);
+                    g.count += 1;
+                    g.item = item; // Keep the most recent ID as representative row.
+                } else {
+                    const entry = { item, count: 1 };
+                    groups.set(sig, entry);
+                    displayRows.push(entry);
+                }
+            });
+        } else {
+            displayRows = filtered.map(item => ({ item, count: 1 }));
+        }
+
         const tbody = document.getElementById("tasksBody");
+        const pagBar = document.getElementById("paginationBar");
         const colSpan = isAdmin ? 8 : 7;
-        if (!filtered.length) {
+        if (!displayRows.length) {
             tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty">${escapeHtml(t("emptyTasks"))}</td></tr>`;
+            pagBar.classList.add("hidden");
             return;
         }
-        tbody.innerHTML = filtered.map(item => {
+
+        // Paginate displayed rows (15 per page) and clamp page number cleanly.
+        const totalPages = Math.max(1, Math.ceil(displayRows.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+        if (state.page < 1) state.page = 1;
+        const startIdx = (state.page - 1) * state.pageSize;
+        const pageSlice = displayRows.slice(startIdx, startIdx + state.pageSize);
+
+        tbody.innerHTML = pageSlice.map(({ item, count }) => {
             const creatorLabel = item.criador ? ("@" + item.criador) : ("#" + item.utilizadorId);
+            const dupBadge = count > 1
+                ? `<span class="badge badge-dup" title="${escapeHtml(t("groupedTooltip"))}" onclick="expandDuplicateGroup(${item.id})">&times;${count}</span>`
+                : "";
             return `
             <tr class="${item.concluida ? "done" : ""}">
                 <td>#${item.id}</td>
                 <td class="title-cell">
-                    <strong>${escapeHtml(item.titulo)}</strong>
+                    <strong>${escapeHtml(item.titulo)}</strong>${dupBadge}
                     ${item.descricao ? `<div style="font-size:0.82rem;color:#64748B;margin-top:2px;">${escapeHtml(item.descricao)}</div>` : ""}
                 </td>
                 ${isAdmin ? `<td><span class="badge badge-creator">${escapeHtml(creatorLabel)}</span></td>` : ""}
@@ -901,8 +1069,20 @@
                 </td>
             </tr>`;
         }).join("");
+
+        // Show pagination footer only when more than 1 page exists.
+        if (totalPages > 1) {
+            pagBar.classList.remove("hidden");
+            document.getElementById("paginationInfo").textContent =
+                `${t("pageLabel")} ${state.page} ${t("ofLabel")} ${totalPages} · ${displayRows.length} ${t("rowsLabel")}`;
+            document.getElementById("prevPageBtn").disabled = state.page <= 1;
+            document.getElementById("nextPageBtn").disabled = state.page >= totalPages;
+        } else {
+            pagBar.classList.add("hidden");
+        }
     }
 
+    // Create (POST) or update (PUT) a task using validated form inputs and refresh the dashboard.
     async function saveTask(e) {
         e.preventDefault();
         const id = document.getElementById("taskId").value;
@@ -927,6 +1107,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Load an existing task into the form for editing and scroll smoothly to the top.
     function editTask(id) {
         const item = state.tasks.find(x => x.id === id); if (!item) return;
         document.getElementById("taskId").value = item.id;
@@ -942,6 +1123,7 @@
         window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
+    // Clear task editor inputs and return the form to Create Task mode.
     function resetTaskForm() {
         document.getElementById("taskForm").reset();
         document.getElementById("taskId").value = "";
@@ -950,6 +1132,7 @@
         document.getElementById("taskCancelBtn").classList.add("hidden");
     }
 
+    // Toggle a task between Pending and Completed via PUT /api/tarefas/{id}.
     async function toggleTask(id) {
         const item = state.tasks.find(x => x.id === id); if (!item) return;
         try {
@@ -964,6 +1147,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Submit a new category to POST /api/categorias (administrator-only action).
     async function createCategory(e) {
         e.preventDefault();
         try {
@@ -978,6 +1162,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Render the administrator user governance table with Activate/Deactivate controls (no physical delete).
     function renderUsers() {
         document.getElementById("usersBody").innerHTML = state.users.map(u => {
             const active = isActiveState(u.estado);
@@ -995,6 +1180,7 @@
         }).join("");
     }
 
+    // Toggle a user account logically between ATIVO and INATIVO via PUT /api/utilizadores/{id}/estado.
     async function toggleUserStatus(id, uname, nextState) {
         const promptKey = nextState === "INATIVO" ? "confirmDeactivateUser" : "confirmActivateUser";
         if (!confirm(t(promptKey) + uname + "?")) return;
@@ -1008,6 +1194,7 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
+    // Bootstrap the interface on page load: apply saved language and restore active JWT session if present.
     applyLanguage();
     if (state.token) initAuthenticatedApp();
 </script>
