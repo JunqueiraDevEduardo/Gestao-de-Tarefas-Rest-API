@@ -1,414 +1,491 @@
+// AppTarefas.java - Presentation Tier (JavaFX Desktop Client) connected to the Spring Boot 4.2 REST API via Bearer JWT.
 
-// AppTarefas.java  -  Camada 1 (Frontend): o cliente em ambiente gráfico no JavaFX
+// Import JavaFX application lifecycle, thread marshaling, property bindings, and UI controls.
+import javafx.application.Application;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.*;
+import javafx.scene.layout.*;
+import javafx.stage.Stage;
 
-// Esta classe é a aplicação que o utilizador/administrador vê: a janela de login e, depois
-// de entrar, o ecrã principal com a tabela de tarefas. O cliente nunca comunica com a base de dados. Só envia pedidos
-// HTTP ao servidor (Tomcat), através da classe Api. Quem decide o que cada
-// utilizador pode fazer é o SERVIDOR TOMCAT; 
-//
-// O que cada papel pode fazer (e o método HTTP usado em cada operação):
-//
-//   Operação                      UTILIZADOR            ADMINISTRADOR
-//  
-//   GET    listar tarefas         só as suas            todas
-//   POST   criar tarefa           para si               para si
-//   PUT    alterar tarefa         só as suas            qualquer uma
-//   DELETE apagar tarefa          NÃO PODE (403)        qualquer uma
-//   GET    listar utilizadores    NÃO PODE (403)        sim
-//   POST   criar utilizador       NÃO PODE (403)        sim
-//   DELETE apagar utilizador      não existe (405)      não existe (405)
-
-// ---------- Bibliotecas base: a aplicação, a janela e o ecrã ----------
-import javafx.application.Application;   // classe-mãe de toda a aplicação JavaFX
-import javafx.application.Platform;      // permite voltar, de execução do ecrã (runLater)
-import javafx.stage.Stage;               // Stage = a JANELA 
-import javafx.scene.Scene;               // Scene = o ECRÃ (o conteúdo que fica dentro da janela)
-import javafx.scene.Node;                // Node = qualquer componente visual (botão, etiqueta, caixa...)
-
-// ---------- Bibliotecas de controlos (os componentes que o utilizador usa) ----------
-import javafx.scene.control.Alert;           // caixa de diálogo (usada para confirmar)
-import javafx.scene.control.Button;          // botão
-import javafx.scene.control.ButtonType;      // botões Sim/Não das caixas de diálogo
-import javafx.scene.control.ComboBox;        // lista de escolha (Utilizador / Administrador)
-import javafx.scene.control.Label;           // etiqueta de texto
-import javafx.scene.control.PasswordField;   // campo de texto que esconde os caracteres
-import javafx.scene.control.TableColumn;     // coluna de uma tabela
-import javafx.scene.control.TableView;       // tabela
-import javafx.scene.control.TextField;       // campo de texto
-import javafx.scene.control.TextInputDialog; // caixa de diálogo com um campo de texto (editar título)
-
-// ---------- Bibliotecas de disposição (como os componentes se organizam) ----------
-import javafx.scene.layout.HBox;      // organiza os componentes na horizontal
-import javafx.scene.layout.Priority;  // define quem ocupa o espaço que sobra
-import javafx.scene.layout.Region;    // área vazia, usada como espaçador
-import javafx.scene.layout.VBox;      // organiza os componentes na vertical
-
-// ---------- Bibliotecas de propriedades e coleções ----------
-import javafx.beans.property.SimpleStringProperty; // valor que a tabela consegue observar
-import javafx.collections.FXCollections;           // cria listas observáveis
-import javafx.collections.ObservableList;          // lista que avisa a tabela quando muda
-import javafx.geometry.Insets;                     // margens interiores
-import javafx.geometry.Pos;                        // alinhamentos
-
-// ---------- Bibliotecas de dados do Java ----------
+// Import Java collections and functional callback interfaces for asynchronous HTTP execution.
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Consumer;  // função que recebe um valor e não devolve nada
-import java.util.function.Function;  // função que recebe um valor e devolve outro
+import java.util.function.Consumer;
+import java.util.function.Function;
 
-// O JSON lido do servidor chega como Object e é convertido (cast) para Map/List.
-// O compilador avisaria que essas conversões não são verificadas; esta anotação
-// desliga esses avisos em toda a classe.
+// Main JavaFX desktop application decoupled from MySQL, communicating solely via HTTPS/JSON + Bearer JWT.
 @SuppressWarnings("unchecked")
 public class AppTarefas extends Application {
 
-    // Um "Pedido" é um bocado de código que fala com o servidor e devolve a resposta.
-    // Serve para passar esse código ao método executar(), que o corre em segundo plano.
+    // Functional interface representing a blocking REST API call dispatched on a background thread.
     private interface Pedido {
         Api.Resposta chamar() throws Exception;
     }
 
-    // ---------- Estado partilhado da aplicação ----------
-
-    // O cliente HTTP. Guarda o cookie de sessão (JSESSIONID) entre pedidos.
+    // Shared stateless HTTP client holding the configurable base URL and in-memory JWT token.
     private final Api api = new Api();
 
-    //duas listas observáveis
+    // Reactive ObservableLists bound directly to JavaFX TableViews and ComboBoxes.
     private final ObservableList<Map<String, Object>> tarefas = FXCollections.observableArrayList();
+    private final ObservableList<Map<String, Object>> categorias = FXCollections.observableArrayList();
+    private final ObservableList<Map<String, Object>> prioridades = FXCollections.observableArrayList();
     private final ObservableList<Map<String, Object>> utilizadores = FXCollections.observableArrayList();
 
-    // A janela principal. Guarda a referência para poder trocar o ecrã.
+    // Primary application window reference and authenticated principal metadata.
     private Stage janela;
-
-    // Os dados de quem entrou: o JSON devolvido pelo login (id, username, papel).
-    // Fica null quando ninguém tem sessão iniciada.
-    private Map<String, Object> eu;// eu guarda os dados do utilizador autenticado
-
-    // A etiqueta de mensagens do ecrã principal.
+    private Map<String, Object> eu;
+    // Inline feedback banner and KPI metric labels displayed on the dashboard.
     private Label avisoPrincipal;
+    private Label kpiTotal, kpiPendentes, kpiConcluidas;
 
-    // ---------- Arranque e troca de Ecrãs----------
+    // Shared blue institutional inline CSS styles matching the Web client visual identity.
+    private static final String BTN_PRIMARY =
+            "-fx-background-color:#1D4ED8; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:7; -fx-padding:8 14; -fx-cursor:hand;";
+    private static final String BTN_TEAL =
+            "-fx-background-color:#0284C7; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:7; -fx-padding:8 14; -fx-cursor:hand;";
+    private static final String BTN_GHOST =
+            "-fx-background-color:#F8FAFC; -fx-text-fill:#0F172A; -fx-border-color:#CBD5E1; -fx-border-radius:7; -fx-background-radius:7; -fx-padding:7 12; -fx-cursor:hand;";
+    private static final String BTN_WARN =
+            "-fx-background-color:#D97706; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:7; -fx-padding:7 12; -fx-cursor:hand;";
+    private static final String BTN_SUCCESS =
+            "-fx-background-color:#15803D; -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:7; -fx-padding:7 12; -fx-cursor:hand;";
 
-    // O JavaFX chama este método quando a aplicação arranca e entrega-lhe a janela.
+    // Entry hook invoked by the JavaFX runtime to initialize the primary stage.
     @Override
     public void start(Stage stage) {
+        // Store stage reference and set window title.
         janela = stage;
-        stage.setTitle("GESTÃO DE TAREFAS");//título do projeto
-        trocar(ecraLogin());   // o primeiro ecrã é sempre o de login
-        stage.show();          // mostra a janela
+        stage.setTitle("Gestão de Tarefas — Cliente Desktop JavaFX (Spring Boot 4.2 + JWT)");
+        // Display the Login / Registration scene initially.
+        trocar(ecraAuth());
+        // Render the window on screen.
+        stage.show();
     }
 
-    // Troca o ecrã que está dentro da janela.
+    // Replace the active Scene and re-center the window cleanly.
     private void trocar(Scene ecra) {
-        janela.setScene(ecra);       // põe o novo ecrã na janela
-        janela.sizeToScene();        // ajusta o tamanho da janela ao novo ecrã
-        janela.centerOnScreen();     // centra a janela no monitor
+        janela.setScene(ecra);
+        janela.sizeToScene();
+        janela.centerOnScreen();
     }
 
+    // ==================== AUTHENTICATION SCENE (LOGIN & REGISTER) ====================
 
-    //  ECRÃ DE LOGIN
-	
-    private Scene ecraLogin() {
-        // Título do formulário
-        Label titulo = new Label("GESTÃO DE TAREFAS");
-        titulo.setStyle("-fx-font-size:30px; -fx-font-weight:bold;");
+    // Build the authentication screen containing API server selector, Sign In tab, and Register tab.
+    private Scene ecraAuth() {
+        // Institutional course header pill.
+        Label badge = new Label("ISEP · MEEC – RINTE · SPRING BOOT 4.2 + JWT");
+        badge.setStyle("-fx-background-color:#EFF6FF; -fx-text-fill:#1D4ED8; -fx-font-size:11px; -fx-font-weight:bold; -fx-padding:4 10; -fx-background-radius:99;");
 
-        // Campo do nome de utilizador.
-        TextField user = new TextField();
-        user.setPromptText("NOME");
+        // Main screen title and technical subtitle.
+        Label titulo = new Label("Gestão de Tarefas");
+        titulo.setStyle("-fx-font-size:26px; -fx-font-weight:bold; -fx-text-fill:#0F172A;");
 
-        // PasswordField mostra pontos em vez dos caracteres escritos.
-        PasswordField pass = new PasswordField();
-        pass.setPromptText("PALAVRA-PASSE");
+        Label sub = new Label("Cliente Desktop JavaFX ligado via HTTPS 24/7 (Railway) ou localhost");
+        sub.setStyle("-fx-font-size:12px; -fx-text-fill:#64748B;");
 
-        // Etiqueta (inicialmente invisível) para mostrar erros, como palavra-passe errada.
+        // Editable API endpoint field allowing seamless switching between Railway cloud and localhost.
+        TextField servidorField = new TextField(api.getBaseUrl());
+        servidorField.setPromptText("URL da API (ex.: https://...up.railway.app/api)");
+        Label servidorLbl = new Label("Servidor da API:");
+        servidorLbl.setStyle("-fx-font-size:11px; -fx-font-weight:bold; -fx-text-fill:#475569;");
+
+        // Inline alert banner used to show validation or network feedback.
         Label aviso = novoAviso();
 
-        Button entrar = new Button("ENTRAR");
-        entrar.setMaxWidth(Double.MAX_VALUE);  // estica o botão até à largura toda da janela estática
-        entrar.setDefaultButton(true);         // a tecla Enter também aciona este botão
+        // Tab 1: Sign In form (POST /api/auth/login).
+        TextField loginUser = new TextField();
+        loginUser.setPromptText("Nome de utilizador");
+        PasswordField loginPass = new PasswordField();
+        loginPass.setPromptText("Palavra-passe");
+        Button entrarBtn = new Button("INICIAR SESSÃO (JWT)");
+        entrarBtn.setMaxWidth(Double.MAX_VALUE);
+        entrarBtn.setStyle(BTN_PRIMARY);
+        entrarBtn.setDefaultButton(true);
 
-        // Define o que acontece quando se carrega no botão.
-        entrar.setOnAction(e -> {
-            // Recolhe o que foi escrito. O Map.of cria um mapa imutável chave -> valor.
-            Map<String, String> dados = Map.of("username", user.getText().trim(), "password", pass.getText());
-
-            // Envia POST /login. O pedido corre em segundo plano; quando o servidor
-            // responder, o código do segundo argumento corre no ecrã
-            executar(() -> api.post("/login", dados), r -> {
+        // Dispatch asynchronous login request on button click.
+        entrarBtn.setOnAction(e -> {
+            api.setBaseUrl(servidorField.getText());
+            Map<String, Object> dados = Map.of(
+                    "username", loginUser.getText().trim(),
+                    "password", loginPass.getText());
+            executar(() -> api.post("/auth/login", dados), r -> {
                 if (r.ok()) {
-                    // Login certo: guardamos quem somos e mudamos de ecrã.
-                    eu = (Map<String, Object>) r.json();
-                    pass.clear();                 // apaga a palavra-passe do campo
-                    trocar(ecraPrincipal());
-                    carregarTudo();               // pede ao servidor as tarefas (e utilizadores)
+                    entrarComRespostaAuth(r);
+                    loginPass.clear();
                 } else {
-                    // Login errado: mostra o erro (já traduzido) a vermelho.
-                   mostrar(aviso, r.erro(), true);
+                    mostrar(aviso, r.erro(), true);
                 }
             }, aviso);
         });
 
-        // VBox = caixa vertical. O 12 é o espaço, em píxeis, entre componentes.
-        VBox caixa = new VBox(15, titulo, user, pass, entrar, aviso);
-        caixa.setPadding(new Insets(40));     // margem interior
-        caixa.setAlignment(Pos.CENTER);       // tudo centrado
-        caixa.setPrefWidth(400);              // largura preferida 400 px
-        return new Scene(caixa);
+        VBox boxLogin = new VBox(11, loginUser, loginPass, entrarBtn);
+        boxLogin.setPadding(new Insets(14, 0, 4, 0));
+
+        // Tab 2: Account Registration form (POST /api/auth/register).
+        TextField regUser = new TextField();
+        regUser.setPromptText("Nome de utilizador *");
+        TextField regNome = new TextField();
+        regNome.setPromptText("Nome completo");
+        TextField regEmail = new TextField();
+        regEmail.setPromptText("Correio eletrónico");
+        TextField regTel = new TextField();
+        regTel.setPromptText("Contacto telefónico");
+        PasswordField regPass = new PasswordField();
+        regPass.setPromptText("Palavra-passe * (mín. 6 caracteres)");
+        Button regBtn = new Button("REGISTAR CONTA E ACEDER");
+        regBtn.setMaxWidth(Double.MAX_VALUE);
+        regBtn.setStyle(BTN_TEAL);
+
+        // Dispatch asynchronous self-registration request and sign in immediately on success.
+        regBtn.setOnAction(e -> {
+            api.setBaseUrl(servidorField.getText());
+            Map<String, Object> dados = new LinkedHashMap<>();
+            dados.put("username", regUser.getText().trim());
+            dados.put("nome", vazioParaNull(regNome.getText()));
+            dados.put("email", vazioParaNull(regEmail.getText()));
+            dados.put("telefone", vazioParaNull(regTel.getText()));
+            dados.put("password", regPass.getText());
+            executar(() -> api.post("/auth/register", dados), r -> {
+                if (r.ok()) {
+                    entrarComRespostaAuth(r);
+                    regPass.clear();
+                } else {
+                    mostrar(aviso, r.erro(), true);
+                }
+            }, aviso);
+        });
+
+        VBox boxReg = new VBox(9, regUser, regNome, regEmail, regTel, regPass, regBtn);
+        boxReg.setPadding(new Insets(14, 0, 4, 0));
+
+        // Combine Sign In and Register tabs inside a non-closable TabPane.
+        TabPane tabs = new TabPane(
+                tabFixa("Iniciar Sessão", boxLogin),
+                tabFixa("Registar Conta", boxReg)
+        );
+        tabs.setStyle("-fx-background-color:transparent;");
+
+        // Attribution footer displaying author and GitHub repository.
+        Label rodape = new Label("Criado por Eduardo Junqueira · github.com/JunqueiraDevEduardo/Gestao-de-Tarefas-Rest-API");
+        rodape.setStyle("-fx-font-size:10px; -fx-text-fill:#64748B;");
+
+        VBox card = cartao(servidorLbl, servidorField, tabs, aviso);
+        VBox root = new VBox(12, badge, titulo, sub, card, rodape);
+        root.setPadding(new Insets(26));
+        root.setAlignment(Pos.TOP_CENTER);
+        root.setPrefWidth(480);
+        root.setStyle("-fx-background-color:#F4F6FA;");
+        return new Scene(root);
     }
 
-    //  ECRÃ PRINCIPAL
+    // Store the JWT from AuthResponse, switch to the dashboard scene, and load all remote data.
+    private void entrarComRespostaAuth(Api.Resposta r) {
+        Map<String, Object> auth = (Map<String, Object>) r.json();
+        api.setToken(String.valueOf(auth.get("token")));
+        eu = auth;
+        trocar(ecraPrincipal());
+        carregarTudo();
+    }
 
+    // ==================== MAIN DASHBOARD SCENE ====================
+
+    // Build the authenticated dashboard adapting columns and admin controls to the user's RBAC role.
     private Scene ecraPrincipal() {
-        // o servidor volta a verificar o papel em cada pedido, se estou em utilizador ou administrador.
-        boolean admin = "ADMIN".equals(eu.get("papel"));
+        boolean admin = "ADMIN".equalsIgnoreCase(String.valueOf(eu.get("papel")));
         avisoPrincipal = novoAviso();
 
-        // ----- Barra do topo: saudação à esquerda, "Terminar sessão" à direita -----
-        Label ola = new Label("SEJA BEM VINDO, " + eu.get("username") + (admin ? " (administrador)" : ""));
-        ola.setStyle("-fx-font-size:18px; -fx-font-weight:bold; -fx-text-fill:white;");
+        // Top navigation bar displaying authenticated username, role, and active API endpoint.
+        Label ola = new Label("Gestão de Tarefas  ·  " + eu.get("username") + " (" + eu.get("papel") + ")");
+        ola.setStyle("-fx-font-size:16px; -fx-font-weight:bold; -fx-text-fill:white;");
 
-        // Um Region vazio com Priority.ALWAYS ocupa todo o espaço que sobra,
-        // empurrando o botão seguinte para o canto direito.
+        Label urlInfo = new Label(api.getBaseUrl());
+        urlInfo.setStyle("-fx-font-size:11px; -fx-text-fill:#DBEAFE;");
+
+        VBox tituloBox = new VBox(2, ola, urlInfo);
         Region espaco = new Region();
         HBox.setHgrow(espaco, Priority.ALWAYS);
 
-        Button sair = new Button("TERMINAR SESSÃO");
-        //O logout faz um POST e, no callback, limpa o estado local: 
-        sair.setOnAction(e -> executar(() -> api.post("/logout", Map.of()), r -> {
+        // Button triggering a full refresh of categories, priorities, tasks, and users.
+        Button atualizarBtn = new Button("Atualizar");
+        atualizarBtn.setStyle("-fx-background-color:rgba(255,255,255,0.2); -fx-text-fill:white; -fx-font-weight:bold; -fx-background-radius:6; -fx-cursor:hand;");
+        atualizarBtn.setOnAction(e -> carregarTudo());
+
+        // Logout button revoking the JWT in MySQL before clearing local client state.
+        Button sair = new Button("Terminar Sessão");
+        sair.setStyle("-fx-background-color:white; -fx-text-fill:#1D4ED8; -fx-font-weight:bold; -fx-background-radius:6; -fx-cursor:hand;");
+        sair.setOnAction(e -> executar(() -> api.post("/auth/logout", Map.of()), r -> {
+            api.clearToken();
             eu = null;
-			//Esta limpeza é importante: sem ela, o próximo utilizador veria os dados do anterior.
             tarefas.clear();
             utilizadores.clear();
-            trocar(ecraLogin());
+            trocar(ecraAuth());
         }, avisoPrincipal));
 
-        HBox topo = new HBox(12, ola, espaco, sair);
+        HBox topo = new HBox(10, tituloBox, espaco, atualizarBtn, sair);
         topo.setAlignment(Pos.CENTER_LEFT);
         topo.setPadding(new Insets(12, 20, 12, 20));
-        topo.setStyle("-fx-background-color:#2f4f6f;");
+        topo.setStyle("-fx-background-color:#1E3A8A;");
 
-        // ----- Tabela de tarefas -----
-        // Cada linha da tabela é um Map<String,Object> vindo do JSON do servidor.
+        // KPI summary strip showing total, pending, and completed task counts.
+        kpiTotal = new Label("0");
+        kpiPendentes = new Label("0");
+        kpiConcluidas = new Label("0");
+        HBox kpiBar = new HBox(12,
+                kpiCard("Total", kpiTotal, "#1D4ED8"),
+                kpiCard("Pendentes", kpiPendentes, "#B45309"),
+                kpiCard("Concluídas", kpiConcluidas, "#15803D"));
+
+        // Tasks TableView displaying all Assignment 2 fields (plus Creator column for ADMIN).
         TableView<Map<String, Object>> tabela = new TableView<>(tarefas);
-        tabela.setPlaceholder(new Label("AINDA NÃO EXISTE TAREFAS CRIADAS."));  // texto quando está vazia
-        tabela.setPrefHeight(240);
+        tabela.setPlaceholder(new Label("Sem tarefas registadas."));
+        tabela.setPrefHeight(260);
         tabela.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        tabela.getColumns().add(coluna("TAREFA", t -> String.valueOf(t.get("titulo"))));
+        tabela.getColumns().add(coluna("ID", t -> "#" + textoCampo(t, "id")));
+        tabela.getColumns().add(coluna("Título", t -> textoCampo(t, "titulo")));
         if (admin) {
-            // Só o administrador vê quem é o CRIADOR de cada tarefa.
-            tabela.getColumns().add(coluna("CRIADOR", t -> String.valueOf(t.get("criador"))));
+            // Expose the creator username so administrators can audit task ownership.
+            tabela.getColumns().add(coluna("Criador", t -> "@" + textoCampo(t, "criador")));
         }
-        tabela.getColumns().add(coluna("ESTADO",
-                t -> Boolean.TRUE.equals(t.get("concluida")) ? "FEITA" : "POR FAZER"));
+        tabela.getColumns().add(coluna("Descrição", t -> textoCampo(t, "descricao")));
+        tabela.getColumns().add(coluna("Categoria", t -> textoCampo(t, "categoria")));
+        tabela.getColumns().add(coluna("Prioridade", t -> textoCampo(t, "prioridade")));
+        tabela.getColumns().add(coluna("Prazo", t -> formatarData(t.get("deadline"))));
+        tabela.getColumns().add(coluna("Estado",
+                t -> Boolean.TRUE.equals(t.get("concluida")) ? "Concluída" : "Pendente"));
 
-        // ----- PUT: concluir ou reabrir -----
-        // O PUT substitui a tarefa inteira, por isso enviaSSE o título atual
-        // e inverte só o estado.
-        Button alternar = new Button("CONCLUIR / REABRIR");
+        // Action button toggling completion status via PUT /api/tarefas/{id}.
+        Button alternar = new Button("✓ Concluir / Reabrir");
+        alternar.setStyle(BTN_GHOST);
         alternar.setOnAction(e -> {
             Map<String, Object> t = tabela.getSelectionModel().getSelectedItem();
-            if (t == null) {
-                mostrar(avisoPrincipal, "SELECIONA PRIMEIRO UMA TAREFA DA TABELA.", true);
-                return;
-            }
+            if (t == null) { mostrar(avisoPrincipal, "Selecione primeiro uma tarefa na tabela.", true); return; }
             boolean feita = Boolean.TRUE.equals(t.get("concluida"));
-            atualizarTarefa(t, String.valueOf(t.get("titulo")), !feita, null);
+            atualizarTarefaCompleta(t, String.valueOf(t.get("titulo")), !feita, "Estado atualizado.");
         });
 
-        // ----- PUT: editar o título -----
-        Button editar = new Button("EDITAR TÍTULO");
+        // Action button opening an inline dialog to rename the selected task.
+        Button editar = new Button("Editar Título");
+        editar.setStyle(BTN_GHOST);
         editar.setOnAction(e -> {
             Map<String, Object> t = tabela.getSelectionModel().getSelectedItem();
-            if (t == null) {
-                mostrar(avisoPrincipal, "SELECIONA PRIMEIRO UMA TAREFA DA TABELA.", true);
-                return;
-            }
-            // Caixa de diálogo com um campo de texto já preenchido com o título atual.
+            if (t == null) { mostrar(avisoPrincipal, "Selecione primeiro uma tarefa na tabela.", true); return; }
             TextInputDialog dialogo = new TextInputDialog(String.valueOf(t.get("titulo")));
-            dialogo.setTitle("EDITAR TAREFA");
+            dialogo.setTitle("Editar Tarefa");
             dialogo.setHeaderText(null);
-            dialogo.setContentText("NOVO TÍTULO:");
-            dialogo.initOwner(janela);   // a caixa fica ligada à janela principal
-            // showAndWait espera pela resposta. Se o utilizador cancelar, não acontece nada.
+            dialogo.setContentText("Novo título:");
+            dialogo.initOwner(janela);
             dialogo.showAndWait()
                     .map(String::trim)
                     .filter(novo -> !novo.isEmpty())
-                    .ifPresent(novo -> atualizarTarefa(t, novo,
-                            Boolean.TRUE.equals(t.get("concluida")), "TAREFA ATUALIZADA."));
+                    .ifPresent(novo -> atualizarTarefaCompleta(t, novo,
+                            Boolean.TRUE.equals(t.get("concluida")), "Tarefa atualizada."));
         });
 
+        // Task actions toolbar (physical deletion is intentionally prohibited for audit integrity).
         HBox acoes = new HBox(8, alternar, editar);
 
-        // ----- DELETE: só o administrador vê este botão -----
-        if (admin) {
-            Button apagar = new Button("APAGAR");
-            apagar.setOnAction(e -> {
-                Map<String, Object> t = tabela.getSelectionModel().getSelectedItem();
-                if (t == null) {
-                mostrar(avisoPrincipal, "SELECIONA PRIMEIRO UMA TAREFA DA TABELA.", true);
-                    return;
+        // Task creation form supporting title, description, category, priority, and deadline.
+        TextField novoTitulo = new TextField();
+        novoTitulo.setPromptText("Título da tarefa *");
+        HBox.setHgrow(novoTitulo, Priority.ALWAYS);
+
+        TextField novaDesc = new TextField();
+        novaDesc.setPromptText("Descrição (opcional)");
+        HBox.setHgrow(novaDesc, Priority.ALWAYS);
+
+        ComboBox<Map<String, Object>> cbCat = criarComboOpcao(categorias, "Sem categoria");
+        ComboBox<Map<String, Object>> cbPrio = criarComboOpcao(prioridades, "Sem prioridade");
+
+        TextField novoPrazo = new TextField();
+        novoPrazo.setPromptText("Prazo (AAAA-MM-DD HH:mm)");
+        novoPrazo.setPrefWidth(190);
+
+        Button adicionarBtn = new Button("+ Adicionar Tarefa");
+        adicionarBtn.setStyle(BTN_PRIMARY);
+        adicionarBtn.setOnAction(e -> {
+            String tituloTxt = novoTitulo.getText().trim();
+            if (tituloTxt.isEmpty()) { mostrar(avisoPrincipal, "Escreva o título da tarefa.", true); return; }
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("titulo", tituloTxt);
+            payload.put("descricao", vazioParaNull(novaDesc.getText()));
+            payload.put("categoriaId", idSelecionado(cbCat));
+            payload.put("prioridadeId", idSelecionado(cbPrio));
+            payload.put("concluida", false);
+            payload.put("deadline", normalizarDeadline(novoPrazo.getText()));
+
+            executar(() -> api.post("/tarefas", payload), r -> {
+                if (r.ok()) {
+                    novoTitulo.clear();
+                    novaDesc.clear();
+                    novoPrazo.clear();
                 }
-                int id = ((Number) t.get("id")).intValue();
-                // Pede confirmação; só se o utilizador disser Sim é que o DELETE é enviado.
-                confirmar("APAGAR A TAREFA \"" + t.get("titulo") + "\"?", () ->
-                        executar(() -> api.delete("/tarefas/" + id),
-                                r -> depoisDeAcao(r, "TAREFA APAGADA."), avisoPrincipal));
-            });
-            acoes.getChildren().add(apagar);
-        }
-
-        // ----- POST: criar uma tarefa nova -----
-        TextField novaTarefa = new TextField();
-        novaTarefa.setPromptText("NOVA TAREFA");
-        HBox.setHgrow(novaTarefa, Priority.ALWAYS);   // o campo ocupa o espaço que sobra
-
-        // Um Runnable é um bocado de código guardado numa variável, para o usarmos
-        // em dois sítios: no botão "Adicionar" e na tecla Enter do campo de texto.
-        Runnable adicionar = () -> {
-            String texto = novaTarefa.getText().trim();
-            if (texto.isEmpty()) {
-                mostrar(avisoPrincipal, "ESCREVE O TÍTULO DA TAREFA.", true);
-                return;
-            }
-            executar(() -> api.post("/tarefas", Map.of("titulo", texto)), r -> {
-                if (r.ok()) novaTarefa.clear();   // só limpa o campo se correu bem
-                depoisDeAcao(r, "TAREFA CRIADA.");
+                depoisDeAcao(r, "Tarefa criada com sucesso.");
             }, avisoPrincipal);
-        };
-        Button adicionarBtn = new Button("ADICIONAR");
-        adicionarBtn.setOnAction(e -> adicionar.run());
-        novaTarefa.setOnAction(e -> adicionar.run());   // Enter dentro do campo
+        });
 
-        // Junta tudo num "cartão" branco.
+        HBox linhaForm1 = new HBox(8, novoTitulo, novaDesc);
+        HBox linhaForm2 = new HBox(8, cbCat, cbPrio, novoPrazo, adicionarBtn);
+        linhaForm2.setAlignment(Pos.CENTER_LEFT);
+
         VBox cartaoTarefas = cartao(
-                subtitulo(admin ? "TODAS AS TAREFAS" : "AS MINHAS TAREFAS"),
-                tabela,
-                acoes,
-                new HBox(8, novaTarefa, adicionarBtn));
+                subtitulo(admin ? "Todas as Tarefas (Auditoria Global Admin)" : "As Minhas Tarefas"),
+                tabela, acoes, new Separator(), linhaForm1, linhaForm2);
 
-        VBox raiz = new VBox(16, avisoPrincipal, cartaoTarefas);
+        VBox raiz = new VBox(14, avisoPrincipal, kpiBar, cartaoTarefas);
         raiz.setPadding(new Insets(16));
-        raiz.setStyle("-fx-background-color:#f3f4f6;");
+        raiz.setStyle("-fx-background-color:#F4F6FA;");
 
-        // ----- Utilizadores (só o administrador): GET e POST -----
-        // Não há botão de apagar nem de alterar utilizadores: o servidor nem sequer
-        // tem esses métodos para este recurso (responderia 405).
+        // Administrator-only governance panel (Category creation + Soft User Activation/Deactivation).
         if (admin) {
-            TableView<Map<String, Object>> tabelaU = new TableView<>(utilizadores);
-            tabelaU.setPlaceholder(new Label("SEM UTILIZADORES."));
-            tabelaU.setPrefHeight(150);
-            tabelaU.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-            tabelaU.getColumns().add(coluna("NOME", u -> String.valueOf(u.get("username"))));
-            tabelaU.getColumns().add(coluna("TIPO",
-                    u -> "ADMIN".equals(u.get("papel")) ? "ADMINISTRADOR" : "UTILIZADOR"));
-
-            // Formulário para criar utilizadores.
-            TextField nome = new TextField();
-            nome.setPromptText("NOME DO UTILIZADOR");
-            PasswordField senha = new PasswordField();
-            senha.setPromptText("PALAVRA-PASSE (mín. 6 CARACTERES)");
-            ComboBox<String> tipo = new ComboBox<>();
-            tipo.getItems().addAll("UTILIZADOR", "ADMINISTRADOR");
-            tipo.setValue("UTILIZADOR");   // valor escolhido por omissão
-            HBox.setHgrow(nome, Priority.ALWAYS);
-            HBox.setHgrow(senha, Priority.ALWAYS);
-
-            Button criar = new Button("CRIAR");
-            criar.setOnAction(e -> {
-                // O texto mostrado no ecrã ("Administrador") é convertido para o
-                // valor que a base de dados usa ("ADMIN").
-                Map<String, String> dados = Map.of(
-                        "username", nome.getText().trim(),
-                        "password", senha.getText(),
-                        "papel", "Administrador".equals(tipo.getValue()) ? "ADMIN" : "UTILIZADOR");
-                // POST /utilizadores
-                executar(() -> api.post("/utilizadores", dados), r -> {
-                    if (r.ok()) {
-                        nome.clear();
-                        senha.clear();
-                    }
-                    depoisDeAcao(r, "UTILIZADOR CRIADO.");
+            TextField catNome = new TextField();
+            catNome.setPromptText("Nome da categoria *");
+            TextField catDesc = new TextField();
+            catDesc.setPromptText("Descrição");
+            HBox.setHgrow(catNome, Priority.ALWAYS);
+            HBox.setHgrow(catDesc, Priority.ALWAYS);
+            Button criarCatBtn = new Button("+ Categoria");
+            criarCatBtn.setStyle(BTN_TEAL);
+            criarCatBtn.setOnAction(e -> {
+                if (catNome.getText().isBlank()) return;
+                Map<String, Object> dados = new LinkedHashMap<>();
+                dados.put("nome", catNome.getText().trim());
+                dados.put("descricao", vazioParaNull(catDesc.getText()));
+                executar(() -> api.post("/categorias", dados), r -> {
+                    if (r.ok()) { catNome.clear(); catDesc.clear(); }
+                    depoisDeAcao(r, "Categoria criada.");
                 }, avisoPrincipal);
             });
 
+            // Registered users table showing role and logical account status (ATIVO / INATIVO).
+            TableView<Map<String, Object>> tabelaU = new TableView<>(utilizadores);
+            tabelaU.setPlaceholder(new Label("Sem utilizadores."));
+            tabelaU.setPrefHeight(140);
+            tabelaU.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+            tabelaU.getColumns().add(coluna("ID", u -> "#" + textoCampo(u, "id")));
+            tabelaU.getColumns().add(coluna("Username", u -> textoCampo(u, "username")));
+            tabelaU.getColumns().add(coluna("Email", u -> textoCampo(u, "email")));
+            tabelaU.getColumns().add(coluna("Papel", u -> textoCampo(u, "papel")));
+            tabelaU.getColumns().add(coluna("Estado", u -> textoCampo(u, "estado")));
+
+            // Toggle selected user account between ATIVO and INATIVO via PUT /api/utilizadores/{id}/estado.
+            Button alternarEstadoUserBtn = new Button("Ativar / Desativar Conta Selecionada");
+            alternarEstadoUserBtn.setStyle(BTN_WARN);
+            alternarEstadoUserBtn.setOnAction(e -> {
+                Map<String, Object> u = tabelaU.getSelectionModel().getSelectedItem();
+                if (u == null) { mostrar(avisoPrincipal, "Selecione um utilizador na tabela.", true); return; }
+                int uid = ((Number) u.get("id")).intValue();
+                boolean ativo = "ATIVO".equalsIgnoreCase(String.valueOf(u.get("estado")));
+                String proximoEstado = ativo ? "INATIVO" : "ATIVO";
+                String acaoTxt = ativo ? "Desativar" : "Reativar";
+                confirmar(acaoTxt + " a conta @" + u.get("username") + "?", () ->
+                        executar(() -> api.put("/utilizadores/" + uid + "/estado", Map.of("estado", proximoEstado)),
+                                r -> depoisDeAcao(r, "Estado da conta atualizado para " + proximoEstado + "."),
+                                avisoPrincipal));
+            });
+
             raiz.getChildren().add(cartao(
-                    subtitulo("UTILIZADORES"),
-                    tabelaU,
-                    new HBox(8, nome, senha, tipo, criar)));
+                    subtitulo("Administração · Categorias e Estado de Contas"),
+                    new HBox(8, catNome, catDesc, criarCatBtn),
+                    tabelaU, alternarEstadoUserBtn));
         }
 
-        // O ecrã é a barra do topo seguida do conteúdo. Tamanho inicial 860 x (740 ou 540).
-        return new Scene(new VBox(topo, raiz), 860, admin ? 740 : 540);
+        // Wrap dashboard content inside a fit-to-width ScrollPane for smaller screens.
+        ScrollPane scroll = new ScrollPane(raiz);
+        scroll.setFitToWidth(true);
+        scroll.setStyle("-fx-background:#F4F6FA; -fx-background-color:#F4F6FA;");
+
+        VBox layoutFinal = new VBox(topo, scroll);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+        return new Scene(layoutFinal, 1020, admin ? 760 : 620);
     }
 
-    //  COMUNICAÇÃO COM O SERVIDOR
+    // ==================== ASYNCHRONOUS REST COMMUNICATION ====================
 
-    // Pede ao servidor as tarefas e, se formos administrador, também os utilizadores.
+    // Fetch categories, priorities, tasks, and (for admins) user accounts concurrently in background threads.
     private void carregarTudo() {
+        executar(() -> api.get("/categorias"), r -> {
+            if (r.ok() && r.json() instanceof List<?> l) {
+                categorias.setAll((List<Map<String, Object>>) l);
+            }
+        }, avisoPrincipal);
+
+        executar(() -> api.get("/prioridades"), r -> {
+            if (r.ok() && r.json() instanceof List<?> l) {
+                prioridades.setAll((List<Map<String, Object>>) l);
+            }
+        }, avisoPrincipal);
+
         executar(() -> api.get("/tarefas"), r -> {
-            if (r.ok()) {
-                // setAll substitui o conteúdo da lista; a tabela atualiza-se sozinha.
-                tarefas.setAll((List<Map<String, Object>>) r.json());
+            if (r.ok() && r.json() instanceof List<?> l) {
+                List<Map<String, Object>> lista = (List<Map<String, Object>>) l;
+                tarefas.setAll(lista);
+                atualizarKpis(lista);
             } else {
                 falhou(r);
             }
         }, avisoPrincipal);
 
-        if (eu != null && "ADMIN".equals(eu.get("papel"))) {
+        if (eu != null && "ADMIN".equalsIgnoreCase(String.valueOf(eu.get("papel")))) {
             executar(() -> api.get("/utilizadores"), r -> {
-                if (r.ok()) {
-                    utilizadores.setAll((List<Map<String, Object>>) r.json());
-                } else {
-                    falhou(r);
+                if (r.ok() && r.json() instanceof List<?> l) {
+                    utilizadores.setAll((List<Map<String, Object>>) l);
                 }
             }, avisoPrincipal);
         }
     }
 
-    // PUT /tarefas/{id}: atualiza uma tarefa.
-    // O PUT substitui o recurso por inteiro, por isso enviamos SEMPRE o título
-    // e o estado, mesmo que só um deles tenha mudado.
-    private void atualizarTarefa(Map<String, Object> tarefa, String titulo, boolean concluida, String mensagemOk) {
-        int id = ((Number) tarefa.get("id")).intValue();
-        Map<String, String> dados = Map.of("titulo", titulo, "concluida", String.valueOf(concluida));
-        executar(() -> api.put("/tarefas/" + id, dados),
-                r -> depoisDeAcao(r, mensagemOk), avisoPrincipal);
+    // Recalculate and update dashboard KPI counters from the current task list.
+    private void atualizarKpis(List<Map<String, Object>> lista) {
+        long concluidas = lista.stream().filter(t -> Boolean.TRUE.equals(t.get("concluida"))).count();
+        kpiTotal.setText(String.valueOf(lista.size()));
+        kpiConcluidas.setText(String.valueOf(concluidas));
+        kpiPendentes.setText(String.valueOf(lista.size() - concluidas));
     }
 
-    // Corre depois de uma operação que altera dados (criar, atualizar, apagar):
-    // mostra a mensagem de sucesso e volta a pedir as listas ao servidor.
+    // Send a complete PUT /api/tarefas/{id} payload preserving existing metadata fields.
+    private void atualizarTarefaCompleta(Map<String, Object> t, String titulo, boolean concluida, String msgOk) {
+        int id = ((Number) t.get("id")).intValue();
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("titulo", titulo);
+        payload.put("descricao", t.get("descricao"));
+        payload.put("categoriaId", t.get("categoriaId"));
+        payload.put("prioridadeId", t.get("prioridadeId"));
+        payload.put("concluida", concluida);
+        payload.put("deadline", t.get("deadline"));
+        executar(() -> api.put("/tarefas/" + id, payload), r -> depoisDeAcao(r, msgOk), avisoPrincipal);
+    }
+
+    // Handle write-operation completion by showing feedback and refreshing data.
     private void depoisDeAcao(Api.Resposta r, String mensagemOk) {
         if (r.ok()) {
-            if (mensagemOk != null) {
-                mostrar(avisoPrincipal, mensagemOk, false);
-            } else {
-                avisoPrincipal.setVisible(false);
-            }
+            if (mensagemOk != null) mostrar(avisoPrincipal, mensagemOk, false);
             carregarTudo();
         } else {
             falhou(r);
         }
     }
 
-    // Trata uma resposta de erro do servidor.
+    // Handle failed API responses; redirect to Login immediately on HTTP 401 Unauthorized.
     private void falhou(Api.Resposta r) {
         if (r.status() == 401) {
-            // 401 = sem sessão (expirou ou o Tomcat foi reiniciado): volta ao login.
+            api.clearToken();
             eu = null;
-            trocar(ecraLogin());
+            trocar(ecraAuth());
         } else {
             mostrar(avisoPrincipal, r.erro(), true);
         }
     }
 
-    // Executa um pedido HTTP em SEGUNDO PLANO.
-    // Um pedido demora tempo. Se corresse no fio de execução do ecrã, a janela
-    // ficava "congelada" à espera. Por isso:
-    //   1. o pedido corre num fio (thread) à parte;
-    //   2. quando há resposta, Platform.runLater volta ao fio do ecrã, o único
-    //      que pode mexer nos componentes gráficos;
-    //   3. se o servidor não responder, mostra uma mensagem de erro.
+    // Run blocking HTTP I/O on a daemon thread and marshal UI updates back onto the JavaFX Application Thread.
     private void executar(Pedido pedido, Consumer<Api.Resposta> depois, Label aviso) {
         Thread fio = new Thread(() -> {
             try {
@@ -416,60 +493,132 @@ public class AppTarefas extends Application {
                 Platform.runLater(() -> depois.accept(r));
             } catch (Exception e) {
                 Platform.runLater(() -> mostrar(aviso,
-                        "NÃO EXISTE COMUNICAÇÃO COM O SERVIDOR!", true));
+                        "Sem ligação ao servidor (" + api.getBaseUrl() + "): " + e.getMessage(), true));
             }
         });
-        fio.setDaemon(true);   // o fio não impede a aplicação de fechar
+        fio.setDaemon(true);
         fio.start();
     }
 
-    //  PEQUENOS AUXILIARES
-	
-    // Cria uma coluna de tabela. O segundo argumento diz como tirar o texto
-    // a mostrar a partir de uma linha (um Map).
-    private TableColumn<Map<String, Object>, String> coluna(String nome,
-            Function<Map<String, Object>, String> valor) {
+    // ==================== UI HELPER METHODS ====================
+
+    // Create a permanent non-closable Tab for the authentication TabPane.
+    private Tab tabFixa(String titulo, Node conteudo) {
+        Tab t = new Tab(titulo, conteudo);
+        t.setClosable(false);
+        return t;
+    }
+
+    // Build a styled KPI card displaying a metric label and colored numeric count.
+    private VBox kpiCard(String titulo, Label valor, String cor) {
+        Label l = new Label(titulo.toUpperCase());
+        l.setStyle("-fx-font-size:10px; -fx-font-weight:bold; -fx-text-fill:#64748B;");
+        valor.setStyle("-fx-font-size:22px; -fx-font-weight:bold; -fx-text-fill:" + cor + ";");
+        VBox box = new VBox(2, l, valor);
+        box.setPadding(new Insets(10, 16, 10, 16));
+        box.setStyle("-fx-background-color:white; -fx-background-radius:10; -fx-border-color:#E2E8F0; -fx-border-radius:10;");
+        HBox.setHgrow(box, Priority.ALWAYS);
+        return box;
+    }
+
+    // Build a ComboBox backed by an ObservableList of JSON maps rendering each item's "nome" field.
+    private ComboBox<Map<String, Object>> criarComboOpcao(ObservableList<Map<String, Object>> items, String placeholder) {
+        ComboBox<Map<String, Object>> cb = new ComboBox<>(items);
+        cb.setPromptText(placeholder);
+        cb.setPrefWidth(175);
+        cb.setCellFactory(lv -> new ListCell<>() {
+            @Override
+            protected void updateItem(Map<String, Object> item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : textoCampo(item, "nome"));
+            }
+        });
+        cb.setButtonCell(new ListCell<>() {
+            @Override
+            protected void updateItem(Map<String, Object> item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? placeholder : textoCampo(item, "nome"));
+            }
+        });
+        return cb;
+    }
+
+    // Extract the numeric "id" from the currently selected ComboBox map, or null if none selected.
+    private Integer idSelecionado(ComboBox<Map<String, Object>> cb) {
+        Map<String, Object> sel = cb.getValue();
+        if (sel == null || !(sel.get("id") instanceof Number n)) return null;
+        return n.intValue();
+    }
+
+    // Normalize user-entered deadline text into ISO-8601 LocalDateTime format expected by Spring Boot.
+    private String normalizarDeadline(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+        String s = raw.trim().replace(" ", "T");
+        if (s.length() == 10) return s + "T23:59:00";
+        if (s.length() == 16) return s + ":00";
+        return s;
+    }
+
+    // Format an ISO-8601 timestamp string into a concise "YYYY-MM-DD HH:mm" table display value.
+    private String formatarData(Object val) {
+        if (val == null) return "—";
+        String s = val.toString().replace("T", " ");
+        return s.length() >= 16 ? s.substring(0, 16) : s;
+    }
+
+    // Safely read a map key as a string, falling back to an em dash when null.
+    private String textoCampo(Map<String, Object> m, String key) {
+        Object v = m.get(key);
+        return v == null ? "—" : v.toString();
+    }
+
+    // Convert blank user input strings to null so optional backend fields remain clean.
+    private String vazioParaNull(String s) {
+        return (s == null || s.isBlank()) ? null : s.trim();
+    }
+
+    // Factory helper creating a String-typed TableColumn backed by a lambda value extractor.
+    private TableColumn<Map<String, Object>, String> coluna(String nome, Function<Map<String, Object>, String> valor) {
         TableColumn<Map<String, Object>, String> c = new TableColumn<>(nome);
         c.setCellValueFactory(x -> new SimpleStringProperty(valor.apply(x.getValue())));
         return c;
     }
 
-    // Um "cartão": caixa vertical branca com cantos arredondados.
+    // Wrap child nodes inside a rounded white card container.
     private VBox cartao(Node... filhos) {
         VBox c = new VBox(10, filhos);
         c.setPadding(new Insets(16));
-        c.setStyle("-fx-background-color:white; -fx-background-radius:8;");
+        c.setStyle("-fx-background-color:white; -fx-background-radius:11; -fx-border-color:#E2E8F0; -fx-border-radius:11;");
         return c;
     }
 
-    // Título de uma secção.
+    // Create a styled section heading label.
     private Label subtitulo(String texto) {
         Label l = new Label(texto);
-        l.setStyle("-fx-font-size:16px; -fx-font-weight:bold;");
+        l.setStyle("-fx-font-size:15px; -fx-font-weight:bold; -fx-text-fill:#1D4ED8;");
         return l;
     }
 
-    // Etiqueta de avisos, inicialmente invisível. O managedProperty ligado ao
-    // visibleProperty faz com que, enquanto invisível, ela não ocupe espaço.
+    // Create a collapsible feedback banner hidden by default until populated.
     private Label novoAviso() {
         Label l = new Label();
-        l.setWrapText(true);                     // quebra o texto em várias linhas se for longo
+        l.setWrapText(true);
         l.setMaxWidth(Double.MAX_VALUE);
         l.setVisible(false);
         l.managedProperty().bind(l.visibleProperty());
         return l;
     }
 
-    // Mostra uma mensagem numa etiqueta de avisos: vermelha se for erro, verde se for sucesso.
+    // Display a green success or red error notification inside the target banner label.
     private void mostrar(Label l, String texto, boolean erro) {
         l.setText(texto);
         l.setStyle(erro
-                ? "-fx-background-color:#f8d7da; -fx-text-fill:#842029; -fx-padding:8 12; -fx-background-radius:5;"
-                : "-fx-background-color:#dff0d8; -fx-text-fill:#2d5a27; -fx-padding:8 12; -fx-background-radius:5;");
+                ? "-fx-background-color:#FEE2E2; -fx-text-fill:#B91C1C; -fx-padding:9 12; -fx-background-radius:7; -fx-font-weight:bold;"
+                : "-fx-background-color:#DCFCE7; -fx-text-fill:#15803D; -fx-padding:9 12; -fx-background-radius:7; -fx-font-weight:bold;");
         l.setVisible(true);
     }
 
-    // Caixa de diálogo Sim/Não. Só executa a ação se o utilizador responder Sim.
+    // Show a modal YES/NO confirmation dialog before sensitive state transitions.
     private void confirmar(String texto, Runnable aoConfirmar) {
         Alert a = new Alert(Alert.AlertType.CONFIRMATION, texto, ButtonType.YES, ButtonType.NO);
         a.setHeaderText(null);
@@ -477,8 +626,7 @@ public class AppTarefas extends Application {
         a.showAndWait().filter(b -> b == ButtonType.YES).ifPresent(b -> aoConfirmar.run());
     }
 
-
-    // Ponto de entrada do programa: o launch() arranca o JavaFX, que depois chama start().
+    // Standard Java main entry point launching the JavaFX Application lifecycle.
     public static void main(String[] args) {
         launch(args);
     }
