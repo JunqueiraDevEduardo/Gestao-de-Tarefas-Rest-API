@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Task Management — REST API (Spring Boot + JWT)</title>
+    <title>Task Management — Spring Boot 4.2 REST API &amp; JWT</title>
     <style>
         :root {
             --primary: #1D4ED8;
@@ -49,13 +49,8 @@
             overflow: hidden;
         }
         .lang-btn {
-            background: transparent;
-            color: #fff;
-            border: none;
-            padding: 5px 10px;
-            font-size: 0.78rem;
-            font-weight: 700;
-            cursor: pointer;
+            background: transparent; color: #fff; border: none;
+            padding: 5px 10px; font-size: 0.78rem; font-weight: 700; cursor: pointer;
         }
         .lang-btn.active { background: #fff; color: var(--primary); }
         .badge {
@@ -68,6 +63,7 @@
         .badge-prio { background: #DBEAFE; color: var(--primary-dark); }
         .badge-done { background: #DCFCE7; color: var(--ok); }
         .badge-open { background: #FEF3C7; color: var(--warn); }
+        .badge-inactive { background: #FEE2E2; color: var(--err); }
 
         .container { max-width: 1120px; margin: 28px auto; padding: 0 18px; }
         .hidden { display: none !important; }
@@ -82,9 +78,7 @@
         .auth-grid {
             display: grid;
             grid-template-columns: minmax(310px, 430px) 1fr;
-            gap: 20px;
-            align-items: start;
-            margin-top: 16px;
+            gap: 20px; align-items: start; margin-top: 16px;
         }
         .tabs { display: flex; border-bottom: 1px solid var(--border); margin-bottom: 16px; }
         .tab-btn {
@@ -101,7 +95,7 @@
             border-radius: 8px; padding: 10px 12px;
         }
         .gloss-item strong { display: block; font-size: 0.82rem; color: var(--primary-dark); margin-bottom: 3px; }
-        .gloss-item span { font-size: 0.8rem; color: var(--text); line-height: 1.4; }
+        .gloss-item span { font-size: 0.8rem; color: var(--text); line-height: 1.42; }
         .arch-note {
             margin-top: 12px; padding: 10px 12px; background: #F8FAFC;
             border: 1px solid var(--border); border-radius: 8px;
@@ -127,6 +121,10 @@
         .btn-primary:hover { background: var(--primary-dark); }
         .btn-teal { background: var(--teal); color: #fff; }
         .btn-teal:hover { background: var(--teal-dark); }
+        .btn-success { background: #15803D; color: #fff; }
+        .btn-success:hover { background: #166534; }
+        .btn-warn { background: #D97706; color: #fff; }
+        .btn-warn:hover { background: #B45309; }
         .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
         .btn-outline:hover { background: #F1F5F9; }
         .btn-danger { background: #DC2626; color: #fff; }
@@ -175,12 +173,13 @@
 <header>
     <div>
         <h1 data-i18n="appTitle">Task Management</h1>
-        <div class="sub" data-i18n="appSub">MEEC – RINTE · Spring Boot 4.2 REST API + JWT</div>
+        <div class="sub" data-i18n="appSub">MEEC – RINTE (ISEP) · Spring Boot 4.2 REST API &amp; JWT</div>
     </div>
     <div class="header-right">
         <div class="lang-switch" role="group" aria-label="Language selector">
             <button id="langEn" class="lang-btn active" onclick="setLang('en')">EN</button>
             <button id="langPt" class="lang-btn" onclick="setLang('pt')">PT</button>
+            <button id="langEs" class="lang-btn" onclick="setLang('es')">ES</button>
         </div>
         <div id="userBar" class="user-bar hidden">
             <span id="userLabel"></span>
@@ -193,12 +192,11 @@
 <div class="container">
     <div id="globalAlert" class="alert hidden"></div>
 
-    <!-- AUTH VIEW + APPLICATION CONTEXT -->
     <div id="authView" class="auth-grid">
         <div class="card">
             <div class="tabs">
                 <button id="tabLogin" class="tab-btn active" onclick="switchAuthTab('login')" data-i18n="tabLogin">Sign In</button>
-                <button id="tabRegister" class="tab-btn" onclick="switchAuthTab('register')" data-i18n="tabRegister">Create Account</button>
+                <button id="tabRegister" class="tab-btn" onclick="switchAuthTab('register')" data-i18n="tabRegister">Register Account</button>
             </div>
 
             <form id="loginForm" onsubmit="handleLogin(event)">
@@ -206,7 +204,7 @@
                 <input id="loginUsername" type="text" required placeholder="user" autocomplete="username">
                 <label for="loginPassword" data-i18n="lblPassword">Password</label>
                 <input id="loginPassword" type="password" required placeholder="************" autocomplete="current-password">
-                <button type="submit" class="btn btn-primary btn-full" data-i18n="btnSignIn">Sign In with JWT</button>
+                <button type="submit" class="btn btn-primary btn-full" data-i18n="btnSignIn">Sign In (JWT)</button>
             </form>
 
             <form id="registerForm" class="hidden" onsubmit="handleRegister(event)">
@@ -220,32 +218,31 @@
                         <input id="regEmail" type="email" placeholder="****@****.com">
                     </div>
                     <div>
-                        <label for="regTelefone" data-i18n="lblPhone">Phone</label>
+                        <label for="regTelefone" data-i18n="lblPhone">Phone Number</label>
                         <input id="regTelefone" type="text" placeholder="+************">
                     </div>
                 </div>
                 <label for="regPassword" data-i18n="lblPasswordReq">Password *</label>
                 <input id="regPassword" type="password" required minlength="4" placeholder="********">
-                <button type="submit" class="btn btn-teal btn-full" data-i18n="btnRegister">Create Account &amp; Sign In</button>
+                <button type="submit" class="btn btn-teal btn-full" data-i18n="btnRegister">Register Account &amp; Sign In</button>
             </form>
         </div>
 
         <div class="card">
-            <h2 data-i18n="aboutTitle">About This Application</h2>
+            <h2 data-i18n="aboutTitle">Technical Context &amp; Architecture</h2>
             <p class="info-lead" data-i18n="aboutIntro"></p>
             <div class="glossary">
                 <div class="gloss-item"><strong>MEEC</strong><span data-i18n="glossMeec"></span></div>
                 <div class="gloss-item"><strong>RINTE</strong><span data-i18n="glossRinte"></span></div>
                 <div class="gloss-item"><strong>Spring Boot 4.2</strong><span data-i18n="glossSpring"></span></div>
                 <div class="gloss-item"><strong>REST API (JSON)</strong><span data-i18n="glossRest"></span></div>
-                <div class="gloss-item"><strong>JWT (JSON Web Token)</strong><span data-i18n="glossJwt"></span></div>
+                <div class="gloss-item"><strong>JWT (RFC 7519)</strong><span data-i18n="glossJwt"></span></div>
                 <div class="gloss-item"><strong>BCrypt &amp; MySQL</strong><span data-i18n="glossSec"></span></div>
             </div>
             <div class="arch-note" data-i18n="archNote"></div>
         </div>
     </div>
 
-    <!-- DASHBOARD VIEW -->
     <div id="appView" class="hidden">
         <div class="stats">
             <div class="stat"><div id="statTotal" class="num">0</div><div class="lbl" data-i18n="statTotal">Total Tasks</div></div>
@@ -295,7 +292,7 @@
             <div class="toolbar">
                 <h2 style="margin:0;" data-i18n="tasksTitle">Tasks</h2>
                 <div class="filter-group">
-                    <input id="searchInput" type="text" placeholder="Search..." oninput="renderTasks()">
+                    <input id="searchInput" type="text" placeholder="Search by title or description..." oninput="renderTasks()">
                     <button class="btn btn-outline btn-sm" onclick="setFilter('all')" data-i18n="filterAll">All</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('open')" data-i18n="filterOpen">Pending</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('done')" data-i18n="filterDone">Completed</button>
@@ -333,7 +330,7 @@
                     </form>
                 </div>
                 <div class="card">
-                    <h2 data-i18n="adminUsers">Administration · Users</h2>
+                    <h2 data-i18n="adminUsers">Administration · Registered Users</h2>
                     <div style="overflow-x:auto;">
                         <table>
                             <thead>
@@ -342,7 +339,7 @@
                                     <th data-i18n="thUsername">Username</th>
                                     <th data-i18n="thRole">Role</th>
                                     <th data-i18n="thUserStatus">Status</th>
-                                    <th data-i18n="thAction">Action</th>
+                                    <th data-i18n="thAction">Account State</th>
                                 </tr>
                             </thead>
                             <tbody id="usersBody"></tbody>
@@ -359,30 +356,30 @@
 
     const I18N = {
         en: {
-            pageTitle: "Task Management — REST API (Spring Boot + JWT)",
+            pageTitle: "Task Management — Spring Boot 4.2 REST API & JWT",
             appTitle: "Task Management",
-            appSub: "MEEC – RINTE · Spring Boot 4.2 REST API + JWT",
+            appSub: "MEEC – RINTE (ISEP) · Spring Boot 4.2 REST API & JWT",
             logoutBtn: "Sign Out",
             tabLogin: "Sign In",
-            tabRegister: "Create Account",
+            tabRegister: "Register Account",
             lblUsername: "Username",
             lblUsernameReq: "Username *",
             lblFullName: "Full Name",
             lblEmail: "Email",
-            lblPhone: "Phone",
+            lblPhone: "Phone Number",
             lblPassword: "Password",
             lblPasswordReq: "Password *",
-            btnSignIn: "Sign In with JWT",
-            btnRegister: "Create Account & Sign In",
-            aboutTitle: "About This Application",
-            aboutIntro: "Distributed 3-tier Task Management platform developed at ISEP (Instituto Superior de Engenharia do Porto). Users can create accounts, organize tasks with categories, priorities, and deadlines, and access the same live database through both this Web interface and a JavaFX desktop client.",
-            glossMeec: "Master in Electrical and Computer Engineering at ISEP (Porto).",
-            glossRinte: "Intelligent Networks and Services — graduate course on distributed architectures and APIs.",
-            glossSpring: "Java back-end framework powering the web server (Tomcat 11), Spring Data JPA (ORM), and Spring Security.",
-            glossRest: "Stateless HTTP/HTTPS architecture exchanging UTF-8 JSON payloads with role-based access control (RBAC).",
-            glossJwt: "Signed cryptographic Bearer token authenticating every request, with database-backed revocation on sign out.",
-            glossSec: "Passwords are protected with adaptive BCrypt (cost 12) hashing over a normalized 5-table MySQL database.",
-            archNote: "Architecture: Layer 1 (Web & JavaFX Clients) → Layer 2 (Spring Boot 4.2 REST API + JWT Security) → Layer 3 (MySQL Relational Database). Standard users manage only their own tasks; Administrators have global oversight.",
+            btnSignIn: "Sign In (JWT)",
+            btnRegister: "Register Account & Sign In",
+            aboutTitle: "Technical Context & Architecture",
+            aboutIntro: "Distributed three-tier Task Management platform engineered within the M.Sc. in Electrical and Computer Engineering at ISEP (Instituto Superior de Engenharia do Porto). It supports authenticated account provisioning, structured task lifecycle management (categories, priorities, and deadlines), and unified access across both this Web interface and a desktop JavaFX client over a shared relational persistence layer.",
+            glossMeec: "M.Sc. in Electrical and Computer Engineering — ISEP (Polytechnic of Porto).",
+            glossRinte: "Intelligent Networks and Services — graduate course focused on distributed architectures and RESTful services.",
+            glossSpring: "Java enterprise back-end framework integrating Apache Tomcat 11, Spring Data JPA (ORM), and Spring Security.",
+            glossRest: "Stateless HTTP/HTTPS architectural style exchanging UTF-8 JSON payloads under Role-Based Access Control (RBAC).",
+            glossJwt: "Cryptographically signed Bearer token authenticating every request, coupled with database-backed revocation upon sign-out.",
+            glossSec: "Adaptive salted BCrypt password hashing (cost factor 12) persisted in a normalized 5-table relational MySQL schema.",
+            archNote: "Three-tier separation: Presentation Layer (Web & JavaFX Clients) → Service Layer (Spring Boot 4.2 REST API & JWT Filter) → Persistence Layer (MySQL). Standard users manage only their own tasks; Administrators govern tasks, categories, and account activation/deactivation (preserving audit data instead of deleting accounts).",
             statTotal: "Total Tasks",
             statOpen: "Pending",
             statDone: "Completed",
@@ -394,7 +391,7 @@
             lblDescription: "Description",
             lblCategory: "Category",
             lblPriority: "Priority",
-            noCategory: "— No category —",
+            noCategory: "— Uncategorized —",
             noPriority: "— No priority —",
             levelWord: "level",
             lblCompleted: "Mark as completed",
@@ -402,7 +399,7 @@
             btnSaveChanges: "Save Changes",
             btnCancelEdit: "Cancel Edit",
             tasksTitle: "Tasks",
-            searchPlaceholder: "Search title or description...",
+            searchPlaceholder: "Search by title or description...",
             filterAll: "All",
             filterOpen: "Pending",
             filterDone: "Completed",
@@ -415,57 +412,65 @@
             thActions: "Actions",
             statusDone: "Completed",
             statusOpen: "Pending",
+            roleAdmin: "Administrator",
+            roleUser: "User",
+            userActive: "Active",
+            userInactive: "Inactive",
             btnComplete: "Complete",
             btnReopen: "Reopen",
             btnEdit: "Edit",
             btnDelete: "Delete",
-            emptyTasks: "No tasks found.",
+            btnActivate: "Activate",
+            btnDeactivate: "Deactivate",
+            emptyTasks: "No tasks recorded.",
             adminNewCat: "Administration · New Category",
             lblCatName: "Category Name *",
             btnCreateCat: "Create Category",
-            adminUsers: "Administration · Users",
+            adminUsers: "Administration · Registered Users",
             thUsername: "Username",
             thRole: "Role",
             thUserStatus: "Status",
-            thAction: "Action",
-            youTag: "(you)",
-            msgLoginOk: "Signed in successfully",
-            msgRegisterOk: "Account created successfully!",
-            msgLogoutOk: "Signed out and JWT token revoked in database.",
-            msgSessionExpired: "Invalid or expired session. Please sign in again.",
-            msgTaskCreated: "Task created successfully!",
-            msgTaskUpdated: "Task updated.",
-            msgTaskDeleted: "Task deleted.",
+            thAction: "Account State",
+            youTag: "(current session)",
+            msgLoginOk: "Authentication succeeded",
+            msgRegisterOk: "Account registered and authenticated successfully.",
+            msgLogoutOk: "Session terminated and JWT token revoked in the database.",
+            msgSessionExpired: "Session invalid or expired. Please authenticate again.",
+            msgTaskCreated: "Task created successfully.",
+            msgTaskUpdated: "Task updated successfully.",
+            msgTaskDeleted: "Task deleted successfully.",
             msgCatCreated: "Category created successfully.",
-            msgUserDeleted: "User deleted.",
+            msgUserActivated: "User account activated.",
+            msgUserDeactivated: "User account deactivated (access revoked, data preserved).",
             confirmDeleteTask: "Permanently delete task #",
-            confirmDeleteUser: "Delete user @"
+            confirmDeactivateUser: "Deactivate user account @",
+            confirmActivateUser: "Reactivate user account @"
         },
         pt: {
-            pageTitle: "Gestão de Tarefas — API REST (Spring Boot + JWT)",
+            pageTitle: "Gestão de Tarefas — API REST Spring Boot 4.2 e JWT",
             appTitle: "Gestão de Tarefas",
-            appSub: "MEEC – RINTE · Spring Boot 4.2 API REST + JWT",
+            appSub: "MEEC – RINTE (ISEP) · API REST Spring Boot 4.2 e JWT",
             logoutBtn: "Terminar Sessão",
-            tabLogin: "Entrar",
-            tabRegister: "Criar Conta",
-            lblUsername: "Utilizador (username)",
-            lblUsernameReq: "Utilizador (username) *",
-            lblFullName: "Nome completo",
-            lblEmail: "Email",
-            lblPhone: "Telefone",
+            tabLogin: "Iniciar Sessão",
+            tabRegister: "Registar Conta",
+            lblUsername: "Nome de Utilizador",
+            lblUsernameReq: "Nome de Utilizador *",
+            lblFullName: "Nome Completo",
+            lblEmail: "Correio Eletrónico",
+            lblPhone: "Contacto Telefónico",
             lblPassword: "Palavra-passe",
             lblPasswordReq: "Palavra-passe *",
-            btnSignIn: "Entrar com JWT",
-            btnRegister: "Registar e Entrar",
-            aboutTitle: "Sobre Esta Aplicação",
-            aboutIntro: "Plataforma distribuída de Gestão de Tarefas em 3 camadas desenvolvida no ISEP (Instituto Superior de Engenharia do Porto). Permite criar conta, organizar tarefas com categorias, prioridades e prazos, e aceder à mesma base de dados tanto por esta interface Web como pelo cliente desktop JavaFX.",
-            glossMeec: "Mestrado em Engenharia Eletrotécnica e de Computadores no ISEP (Porto).",
-            glossRinte: "Redes Inteligentes e Serviços — unidade curricular dedicada a sistemas distribuídos e APIs.",
-            glossSpring: "Framework Java de back-end que suporta o servidor (Tomcat 11), Spring Data JPA (ORM) e Spring Security.",
-            glossRest: "Arquitetura HTTP/HTTPS stateless com troca de dados JSON UTF-8 e controlo de acesso por papéis (RBAC).",
-            glossJwt: "Token criptográfico Bearer assinado que autentica cada pedido, com revogação imediata na base de dados no logout.",
-            glossSec: "Palavras-passe protegidas com cifragem adaptativa BCrypt (custo 12) sobre base de dados MySQL normalizada em 5 tabelas.",
-            archNote: "Arquitetura: Camada 1 (Clientes Web e JavaFX) → Camada 2 (API REST Spring Boot 4.2 + Segurança JWT) → Camada 3 (Base de Dados Relacional MySQL). Utilizadores comuns gerem apenas as suas tarefas; Administradores têm gestão global.",
+            btnSignIn: "Iniciar Sessão (JWT)",
+            btnRegister: "Registar Conta e Aceder",
+            aboutTitle: "Enquadramento Técnico e Arquitetura",
+            aboutIntro: "Plataforma distribuída de Gestão de Tarefas em arquitetura de três camadas, desenvolvida no âmbito do Mestrado em Engenharia Eletrotécnica e de Computadores (MEEC) no ISEP (Instituto Superior de Engenharia do Porto). Suporta o registo autenticado de utilizadores, a gestão estruturada do ciclo de vida de tarefas (categorias, prioridades e prazos de conclusão) e o acesso unificado a partir desta interface Web e do cliente de ambiente de trabalho JavaFX sobre a mesma camada de persistência relacional.",
+            glossMeec: "Mestrado em Engenharia Eletrotécnica e de Computadores — ISEP (Politécnico do Porto).",
+            glossRinte: "Redes Inteligentes e Serviços — unidade curricular dedicada a arquiteturas distribuídas e serviços RESTful.",
+            glossSpring: "Framework Java de back-end que integra Apache Tomcat 11, Spring Data JPA (ORM) e Spring Security.",
+            glossRest: "Estilo arquitetural HTTP/HTTPS stateless com serialização JSON UTF-8 e controlo de acesso baseado em papéis (RBAC).",
+            glossJwt: "Token criptográfico Bearer assinado que autentica cada pedido, complementado por revogação imediata em base de dados no encerramento de sessão.",
+            glossSec: "Cifragem adaptativa de palavras-passe com BCrypt (fator de custo 12) sobre um esquema relacional MySQL normalizado de 5 tabelas.",
+            archNote: "Separação em três camadas: Camada de Apresentação (Clientes Web e JavaFX) → Camada de Serviços (API REST Spring Boot 4.2 e Filtro JWT) → Camada de Persistência (MySQL). Os utilizadores comuns operam apenas no seu âmbito próprio; os administradores gerem tarefas, categorias e ativam ou desativam contas (preservando o histórico sem eliminar registos).",
             statTotal: "Total de Tarefas",
             statOpen: "Pendentes",
             statDone: "Concluídas",
@@ -473,7 +478,7 @@
             newTaskTitle: "Nova Tarefa",
             editTaskTitle: "Editar Tarefa #",
             lblTaskTitle: "Título *",
-            lblDeadline: "Prazo (Deadline)",
+            lblDeadline: "Prazo de Conclusão",
             lblDescription: "Descrição",
             lblCategory: "Categoria",
             lblPriority: "Prioridade",
@@ -485,12 +490,12 @@
             btnSaveChanges: "Guardar Alterações",
             btnCancelEdit: "Cancelar Edição",
             tasksTitle: "Tarefas",
-            searchPlaceholder: "Pesquisar título ou descrição...",
+            searchPlaceholder: "Pesquisar por título ou descrição...",
             filterAll: "Todas",
             filterOpen: "Pendentes",
             filterDone: "Concluídas",
             btnRefresh: "Atualizar",
-            thTitleDesc: "Título & Descrição",
+            thTitleDesc: "Título e Descrição",
             thCategory: "Categoria",
             thPriority: "Prioridade",
             thDeadline: "Prazo",
@@ -498,31 +503,157 @@
             thActions: "Ações",
             statusDone: "Concluída",
             statusOpen: "Pendente",
+            roleAdmin: "Administrador",
+            roleUser: "Utilizador",
+            userActive: "Ativo",
+            userInactive: "Inativo",
             btnComplete: "Concluir",
             btnReopen: "Reabrir",
             btnEdit: "Editar",
             btnDelete: "Eliminar",
-            emptyTasks: "Nenhuma tarefa encontrada.",
+            btnActivate: "Ativar",
+            btnDeactivate: "Desativar",
+            emptyTasks: "Não existem tarefas registadas.",
             adminNewCat: "Administração · Nova Categoria",
-            lblCatName: "Nome da Categoria *",
+            lblCatName: "Designação da Categoria *",
             btnCreateCat: "Criar Categoria",
-            adminUsers: "Administração · Utilizadores",
-            thUsername: "Username",
+            adminUsers: "Administração · Utilizadores Registados",
+            thUsername: "Nome de Utilizador",
             thRole: "Papel",
             thUserStatus: "Estado",
-            thAction: "Ação",
-            youTag: "(tu)",
+            thAction: "Estado da Conta",
+            youTag: "(sessão atual)",
             msgLoginOk: "Autenticação efetuada com sucesso",
-            msgRegisterOk: "Conta criada com sucesso!",
+            msgRegisterOk: "Conta registada e autenticada com sucesso.",
             msgLogoutOk: "Sessão terminada e token JWT revogado na base de dados.",
-            msgSessionExpired: "Sessão inválida ou expirada. Inicie sessão novamente.",
-            msgTaskCreated: "Tarefa criada com sucesso!",
-            msgTaskUpdated: "Tarefa atualizada.",
-            msgTaskDeleted: "Tarefa eliminada.",
+            msgSessionExpired: "Sessão inválida ou expirada. Por favor, autentique-se novamente.",
+            msgTaskCreated: "Tarefa criada com sucesso.",
+            msgTaskUpdated: "Tarefa atualizada com sucesso.",
+            msgTaskDeleted: "Tarefa eliminada com sucesso.",
             msgCatCreated: "Categoria criada com sucesso.",
-            msgUserDeleted: "Utilizador eliminado.",
+            msgUserActivated: "Conta de utilizador ativada.",
+            msgUserDeactivated: "Conta de utilizador desativada (acesso bloqueado, histórico preservado).",
             confirmDeleteTask: "Eliminar permanentemente a tarefa #",
-            confirmDeleteUser: "Eliminar o utilizador @"
+            confirmDeactivateUser: "Desativar a conta do utilizador @",
+            confirmActivateUser: "Reativar a conta do utilizador @"
+        },
+        es: {
+            pageTitle: "Gestión de Tareas — API REST Spring Boot 4.2 y JWT",
+            appTitle: "Gestión de Tareas",
+            appSub: "MEEC – RINTE (ISEP) · API REST Spring Boot 4.2 y JWT",
+            logoutBtn: "Cerrar Sesión",
+            tabLogin: "Iniciar Sesión",
+            tabRegister: "Crear Cuenta",
+            lblUsername: "Nombre de Usuario",
+            lblUsernameReq: "Nombre de Usuario *",
+            lblFullName: "Nombre Completo",
+            lblEmail: "Correo Electrónico",
+            lblPhone: "Teléfono",
+            lblPassword: "Contraseña",
+            lblPasswordReq: "Contraseña *",
+            btnSignIn: "Iniciar Sesión (JWT)",
+            btnRegister: "Crear Cuenta e Ingresar",
+            aboutTitle: "Contexto Técnico y Arquitectura",
+            aboutIntro: "Plataforma distribuida de Gestión de Tareas en arquitectura de tres capas, desarrollada en la Maestría en Ingeniería Eléctrica y de Computadoras (MEEC) en el ISEP (Instituto Superior de Ingeniería de Oporto). Permite el registro autenticado de usuarios, la gestión estructurada del ciclo de vida de tareas (categorías, prioridades y fechas límite) y el acceso unificado desde esta interfaz Web y un cliente de escritorio JavaFX sobre la misma capa relacional.",
+            glossMeec: "Maestría en Ingeniería Eléctrica y de Computadoras — ISEP (Politécnico de Oporto).",
+            glossRinte: "Redes Inteligentes y Servicios — asignatura de posgrado enfocada en arquitecturas distribuidas y servicios RESTful.",
+            glossSpring: "Framework Java de back-end que integra Apache Tomcat 11, Spring Data JPA (ORM) y Spring Security.",
+            glossRest: "Estilo arquitectónico HTTP/HTTPS stateless con intercambio de datos JSON UTF-8 y control de acceso basado en roles (RBAC).",
+            glossJwt: "Token criptográfico Bearer firmado que autentica cada solicitud, con revocación inmediata en base de datos al cerrar sesión.",
+            glossSec: "Cifrado adaptativo de contraseñas con BCrypt (factor de costo 12) sobre una base de datos MySQL normalizada de 5 tablas.",
+            archNote: "Separación en tres capas: Capa de Presentación (Clientes Web y JavaFX) → Capa de Servicios (API REST Spring Boot 4.2 y Filtro JWT) → Capa de Persistencia (MySQL). Los usuarios estándar gestionan únicamente sus propias tareas; los administradores administran tareas, categorías y activan o desactivan cuentas (preservando el historial sin eliminar cuentas).",
+            statTotal: "Total de Tareas",
+            statOpen: "Pendientes",
+            statDone: "Completadas",
+            statCats: "Categorías",
+            newTaskTitle: "Nueva Tarea",
+            editTaskTitle: "Editar Tarea #",
+            lblTaskTitle: "Título *",
+            lblDeadline: "Fecha Límite",
+            lblDescription: "Descripción",
+            lblCategory: "Categoría",
+            lblPriority: "Prioridad",
+            noCategory: "— Sin categoría —",
+            noPriority: "— Sin prioridad —",
+            levelWord: "nivel",
+            lblCompleted: "Marcar como completada",
+            btnCreateTask: "Crear Tarea",
+            btnSaveChanges: "Guardar Cambios",
+            btnCancelEdit: "Cancelar Edición",
+            tasksTitle: "Tareas",
+            searchPlaceholder: "Buscar por título o descripción...",
+            filterAll: "Todas",
+            filterOpen: "Pendientes",
+            filterDone: "Completadas",
+            btnRefresh: "Actualizar",
+            thTitleDesc: "Título y Descripción",
+            thCategory: "Categoría",
+            thPriority: "Prioridad",
+            thDeadline: "Fecha Límite",
+            thStatus: "Estado",
+            thActions: "Acciones",
+            statusDone: "Completada",
+            statusOpen: "Pendiente",
+            roleAdmin: "Administrador",
+            roleUser: "Usuario",
+            userActive: "Activo",
+            userInactive: "Inactivo",
+            btnComplete: "Completar",
+            btnReopen: "Reabrir",
+            btnEdit: "Editar",
+            btnDelete: "Eliminar",
+            btnActivate: "Activar",
+            btnDeactivate: "Desactivar",
+            emptyTasks: "No hay tareas registradas.",
+            adminNewCat: "Administración · Nueva Categoría",
+            lblCatName: "Nombre de la Categoría *",
+            btnCreateCat: "Crear Categoría",
+            adminUsers: "Administración · Usuarios Registrados",
+            thUsername: "Usuario",
+            thRole: "Rol",
+            thUserStatus: "Estado",
+            thAction: "Estado de Cuenta",
+            youTag: "(sesión actual)",
+            msgLoginOk: "Autenticación exitosa",
+            msgRegisterOk: "Cuenta creada y autenticada correctamente.",
+            msgLogoutOk: "Sesión cerrada y token JWT revocado en la base de datos.",
+            msgSessionExpired: "Sesión inválida o expirada. Por favor, inicie sesión nuevamente.",
+            msgTaskCreated: "Tarea creada correctamente.",
+            msgTaskUpdated: "Tarea actualizada correctamente.",
+            msgTaskDeleted: "Tarea eliminada correctamente.",
+            msgCatCreated: "Categoría creada correctamente.",
+            msgUserActivated: "Cuenta de usuario activada.",
+            msgUserDeactivated: "Cuenta de usuario desactivada (acceso bloqueado, historial preservado).",
+            confirmDeleteTask: "¿Eliminar permanentemente la tarea #",
+            confirmDeactivateUser: "¿Desactivar la cuenta del usuario @",
+            confirmActivateUser: "¿Reactivar la cuenta del usuario @"
+        }
+    };
+
+    const BACKEND_ERRORS = {
+        en: {
+            "Credenciais inválidas": "Invalid credentials.",
+            "Username já existe": "Username already exists.",
+            "Email já existe": "Email address already exists.",
+            "Autenticação necessária ou token revogado": "Authentication required or token revoked.",
+            "Acesso negado": "Access denied.",
+            "Token inválido": "Invalid token.",
+            "Utilizador não encontrado": "User not found.",
+            "Categoria não encontrada": "Category not found.",
+            "Prioridade não encontrada": "Priority not found.",
+            "Não pode desativar a própria conta": "You cannot deactivate your own account."
+        },
+        es: {
+            "Credenciais inválidas": "Credenciales inválidas.",
+            "Username já existe": "El nombre de usuario ya existe.",
+            "Email já existe": "El correo electrónico ya está registrado.",
+            "Autenticação necessária ou token revogado": "Autenticación requerida o token revocado.",
+            "Acesso negado": "Acceso denegado.",
+            "Token inválido": "Token inválido.",
+            "Utilizador não encontrado": "Usuario no encontrado.",
+            "Categoria não encontrada": "Categoría no encontrada.",
+            "Prioridade não encontrada": "Prioridad no encontrada.",
+            "Não pode desativar a própria conta": "No puede desactivar su propia cuenta."
         }
     };
 
@@ -533,23 +664,36 @@
     };
 
     function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key; }
+    function translateRole(papel) { return String(papel || "").toUpperCase() === "ADMIN" ? t("roleAdmin") : t("roleUser"); }
+    function isUserActive(estado) { return String(estado || "ATIVO").toUpperCase() === "ATIVO"; }
+    function translateUserStatus(estado) { return isUserActive(estado) ? t("userActive") : t("userInactive"); }
+    function translateError(msg) {
+        return (BACKEND_ERRORS[state.lang] && BACKEND_ERRORS[state.lang][msg]) ? BACKEND_ERRORS[state.lang][msg] : msg;
+    }
+
     function setLang(lang) {
-        state.lang = lang === "pt" ? "pt" : "en";
+        state.lang = (lang === "pt" || lang === "es") ? lang : "en";
         localStorage.setItem("gt_lang", state.lang);
         applyLanguage();
     }
+
     function applyLanguage() {
-        document.documentElement.lang = state.lang === "pt" ? "pt-PT" : "en";
+        document.documentElement.lang = state.lang === "pt" ? "pt-PT" : (state.lang === "es" ? "es-419" : "en");
         document.title = t("pageTitle");
         document.getElementById("langEn").classList.toggle("active", state.lang === "en");
         document.getElementById("langPt").classList.toggle("active", state.lang === "pt");
+        document.getElementById("langEs").classList.toggle("active", state.lang === "es");
         document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = t(el.getAttribute("data-i18n")); });
         document.getElementById("searchInput").placeholder = t("searchPlaceholder");
         const editId = document.getElementById("taskId").value;
         document.getElementById("taskFormTitle").textContent = editId ? (t("editTaskTitle") + editId) : t("newTaskTitle");
         document.getElementById("taskSubmitBtn").textContent = editId ? t("btnSaveChanges") : t("btnCreateTask");
         populateSelects();
-        if (state.user) { renderTasks(); if (state.user.papel === "ADMIN") renderUsers(); }
+        if (state.user) {
+            document.getElementById("roleBadge").textContent = translateRole(state.user.papel);
+            renderTasks();
+            if (state.user.papel === "ADMIN") renderUsers();
+        }
     }
 
     function escapeHtml(str) {
@@ -560,7 +704,7 @@
 
     function showAlert(msg, isError = false) {
         const el = document.getElementById("globalAlert");
-        el.textContent = msg;
+        el.textContent = isError ? translateError(msg) : msg;
         el.className = "alert " + (isError ? "alert-err" : "alert-ok");
         el.classList.remove("hidden");
         clearTimeout(window._alertTimer);
@@ -602,7 +746,7 @@
                 })
             });
             setSession(auth.token);
-            showAlert(t("msgLoginOk") + " (" + auth.papel + ").");
+            showAlert(t("msgLoginOk") + " (" + translateRole(auth.papel) + ").");
             await initAuthenticatedApp();
         } catch (err) { showAlert(err.message, true); }
     }
@@ -650,7 +794,7 @@
             const isAdmin = state.user.papel === "ADMIN";
             document.getElementById("userLabel").textContent = (state.user.nome || state.user.username) + " (@" + state.user.username + ")";
             const roleBadge = document.getElementById("roleBadge");
-            roleBadge.textContent = state.user.papel;
+            roleBadge.textContent = translateRole(state.user.papel);
             roleBadge.className = "badge " + (isAdmin ? "badge-admin" : "badge-user");
             document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
             await loadAllData();
@@ -810,22 +954,33 @@
     }
 
     function renderUsers() {
-        document.getElementById("usersBody").innerHTML = state.users.map(u => `
+        document.getElementById("usersBody").innerHTML = state.users.map(u => {
+            const active = isUserActive(u.estado);
+            const nextState = active ? "INATIVO" : "ATIVO";
+            return `
             <tr>
                 <td>#${u.id}</td>
                 <td><strong>${escapeHtml(u.username)}</strong><br><small style="color:#64748B;">${escapeHtml(u.email || "")}</small></td>
-                <td><span class="badge ${u.papel === "ADMIN" ? "badge-prio" : "badge-cat"}">${escapeHtml(u.papel)}</span></td>
-                <td>${escapeHtml(u.estado || "ATIVO")}</td>
+                <td><span class="badge ${u.papel === "ADMIN" ? "badge-prio" : "badge-cat"}">${escapeHtml(translateRole(u.papel))}</span></td>
+                <td><span class="badge ${active ? "badge-done" : "badge-inactive"}">${escapeHtml(translateUserStatus(u.estado))}</span></td>
                 <td>${u.id !== state.user.id
-                    ? `<button class="btn btn-danger btn-sm" onclick="deleteUser(${u.id}, '${escapeHtml(u.username)}')">${escapeHtml(t("btnDelete"))}</button>`
+                    ? `<button class="btn ${active ? "btn-warn" : "btn-success"} btn-sm" onclick="toggleUserStatus(${u.id}, '${escapeHtml(u.username)}', '${nextState}')">${escapeHtml(active ? t("btnDeactivate") : t("btnActivate"))}</button>`
                     : `<span style="font-size:0.78rem;color:#64748B;">${escapeHtml(t("youTag"))}</span>`}</td>
-            </tr>`).join("");
+            </tr>`;
+        }).join("");
     }
 
-    async function deleteUser(id, uname) {
-        if (!confirm(t("confirmDeleteUser") + uname + "?")) return;
-        try { await apiFetch("/api/utilizadores/" + id, { method: "DELETE" }); showAlert(t("msgUserDeleted")); await loadAllData(); }
-        catch (err) { showAlert(err.message, true); }
+    async function toggleUserStatus(id, uname, nextState) {
+        const promptKey = nextState === "INATIVO" ? "confirmDeactivateUser" : "confirmActivateUser";
+        if (!confirm(t(promptKey) + uname + "?")) return;
+        try {
+            await apiFetch("/api/utilizadores/" + id + "/estado", {
+                method: "PUT",
+                body: JSON.stringify({ estado: nextState })
+            });
+            showAlert(nextState === "INATIVO" ? t("msgUserDeactivated") : t("msgUserActivated"));
+            await loadAllData();
+        } catch (err) { showAlert(err.message, true); }
     }
 
     applyLanguage();

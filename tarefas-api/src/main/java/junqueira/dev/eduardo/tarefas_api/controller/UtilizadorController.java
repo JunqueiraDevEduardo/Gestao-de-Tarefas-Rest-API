@@ -9,10 +9,13 @@ import junqueira.dev.eduardo.tarefas_api.security.PasswordSecurityService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/utilizadores")
@@ -36,6 +39,7 @@ public class UtilizadorController {
     }
 
     @PostMapping
+    @Transactional
     public ResponseEntity<UtilizadorResponse> create(
             @Valid @RequestBody UtilizadorRequest request) {
         // Validate uniqueness and parse the role before creating an account.
@@ -68,15 +72,31 @@ public class UtilizadorController {
         return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(saved));
     }
 
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Integer id) {
-        // Deleting a user cascades its tasks and tokens through the database foreign keys.
-        if (!repository.existsById(id)) {
+    @PutMapping("/{id}/estado")
+    @Transactional
+    public UtilizadorResponse updateEstado(Authentication authentication,
+                                           @PathVariable Integer id,
+                                           @RequestBody Map<String, String> body) {
+        // Soft-activation/deactivation preserves historical tasks and audit logs instead of deleting accounts.
+        Utilizador utilizador = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Utilizador não encontrado"));
+
+        String novoEstado = body == null ? null : body.get("estado");
+        if (novoEstado == null
+                || (!"ATIVO".equalsIgnoreCase(novoEstado) && !"INATIVO".equalsIgnoreCase(novoEstado))) {
             throw new ResponseStatusException(
-                    HttpStatus.NOT_FOUND, "Utilizador não encontrado");
+                    HttpStatus.BAD_REQUEST, "Estado deve ser ATIVO ou INATIVO");
         }
-        repository.deleteById(id);
-        return ResponseEntity.noContent().build();
+
+        if ("INATIVO".equalsIgnoreCase(novoEstado)
+                && utilizador.getUsername().equals(authentication.getName())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Não pode desativar a própria conta");
+        }
+
+        utilizador.setEstado(novoEstado.toUpperCase());
+        return toResponse(repository.save(utilizador));
     }
 
     private UtilizadorResponse toResponse(Utilizador utilizador) {
