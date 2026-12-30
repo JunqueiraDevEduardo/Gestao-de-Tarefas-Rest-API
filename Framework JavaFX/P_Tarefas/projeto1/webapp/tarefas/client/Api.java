@@ -1,104 +1,135 @@
-//Api.java -  o CLIENTE HTTP, faz comunicação e chamadas do método HTTP  para o Servidor TomCat
+// Api.java - Stateless HTTP/JSON REST client for Spring Boot 4.2 using Bearer JWT authentication.
 
-//Bibliotecas 
+// Import Java 11+ standard HTTP client and UTF-8 / timeout utilities.
 import java.io.IOException;
-import java.net.CookieManager;
 import java.net.URI;
-import java.net.URLEncoder;
-	//O cliente HTTP 
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
-import java.util.StringJoiner;
 
-// Comunica com o servidor Tomcat. O CookieManager guarda o JSESSIONID por nos.
+// Encapsulates all REST communication between the JavaFX desktop client and the Spring Boot API.
 public class Api {
-	//URL de comunicação HTTP
-    public static final String BASE = "http://localhost:8088/tarefas/api";
 
-//resposta OK , 200 a 300  HTTP, a solicitação ao cliente foi bem sucedida.
+    // Default 24/7 Railway HTTPS endpoint (editable on the login screen, e.g., http://localhost:8080/api).
+    public static final String DEFAULT_BASE = "https://gestao-de-tarefas-rest-api-production.up.railway.app/api";
+
+    // Active API base URL (volatile for safe reads from background daemon threads).
+    private volatile String baseUrl = DEFAULT_BASE;
+    // Active Bearer JWT stored in memory after login/registration (cleared on logout/401).
+    private volatile String jwtToken = null;
+
+    // Immutable record wrapping an HTTP status code and raw UTF-8 response body.
     public record Resposta(int status, String texto) {
+
+        // Return true when the server responded with a 2xx HTTP success status.
         public boolean ok() {
             return status >= 200 && status < 300;
         }
-		//converte o texto (conteúdo do JSON) num objeto Java. o JSON é dinâmico.
+
+        // Parse the raw JSON response body into Java Maps/Lists using JsonSimples.
         public Object json() {
             return JsonSimples.ler(texto);
         }
-		//o servidor responde a falhas 
+
+        // Extract a human-readable error message from the standard Spring Boot JSON error payload.
         public String erro() {
             try {
-				//tentativa de ler o erro JSON
-                if (json() instanceof Map<?, ?> m && m.get("erro") != null) {
-                    return m.get("erro").toString();
+                Object parsed = json();
+                if (parsed instanceof Map<?, ?> m) {
+                    if (m.get("message") != null) return m.get("message").toString();
+                    if (m.get("erro") != null) return m.get("erro").toString();
+                    if (m.get("error") != null) return m.get("error").toString();
                 }
-				//Quando o texto do JSON não for válido ou não existir
-            } catch (Exception e) {
-                
+            } catch (Exception ignored) {
+                // Fall back to generic HTTP status message if the body is not valid JSON.
             }
-            return "Erro " + status;
+            return "HTTP Error " + status;
         }
     }
 
-//Cliente HTTP, criado uma única vez por Objeto API e guarda e reenvia automaticamente em todos os pedidos seguintes.
+    // Reusable stateless HttpClient configured with HTTP/1.1, 10s connect timeout, and redirect support.
     private final HttpClient http = HttpClient.newBuilder()
-			//força utilizar o HTTP/1.1
             .version(HttpClient.Version.HTTP_1_1)
-			//associa um CookieManager, quando o Tomcat responde ao login com o cabeçalho Set-Cookie:JSESSIONID.
-            .cookieHandler(new CookieManager())
+            .connectTimeout(Duration.ofSeconds(10))
+            .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-//Resposta método GET,  consultar 
-    public Resposta get(String caminho) throws IOException, InterruptedException {
-        //recebe no caminho exemplo /tarefas, constroi o pedido e envia-o para private Resposta enviar(HttpRequest pedido) .
-		return enviar(pedido(caminho).GET().build());
-    }
-//Resposta método POST, adicionar, o texto do JSON é o MAP de dados ex: username=eduardo&password=...
-    public Resposta post(String caminho, Map<String, String> dados) throws IOException, InterruptedException {
-        //constroi o pedido e envia-o para private Resposta enviar(HttpRequest pedido)
-		return enviar(pedido(caminho)
-		//mostra o cabeçalho no formato HTML, exatamente o formato que os req.getParameter dos servlets têm
-                .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                .POST(HttpRequest.BodyPublishers.ofString(codificar(dados)))
-                .build());
-    }
-	    // PUT: atualizar. Substitui o recurso por inteiro, por isso os dados têm de
-    // trazer todos os campos (nas tarefas: titulo e concluida).
-    public Resposta put(String caminho, Map<String, String> dados) throws IOException, InterruptedException {
-        return enviar(pedido(caminho)
-                .header("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
-                .PUT(HttpRequest.BodyPublishers.ofString(codificar(dados)))
-                .build());
-    }
-//Resposta método DELETE, eliminar 
-    public Resposta delete(String caminho) throws IOException, InterruptedException {
-       //recebe no caminho exemplo /tarefas, elimina o pedido e envia-o  para private Resposta enviar(HttpRequest pedido)
-	   return enviar(pedido(caminho).DELETE().build());
+    // Normalize and update the target API base URL (automatically appending "/api" if omitted).
+    public void setBaseUrl(String url) {
+        if (url == null || url.isBlank()) {
+            this.baseUrl = DEFAULT_BASE;
+            return;
+        }
+        String clean = url.trim();
+        // Strip trailing slashes to avoid double-slash URLs.
+        while (clean.endsWith("/")) {
+            clean = clean.substring(0, clean.length() - 1);
+        }
+        // Ensure the base URL always terminates with "/api".
+        if (!clean.endsWith("/api")) {
+            clean = clean + "/api";
+        }
+        this.baseUrl = clean;
     }
 
-//Cria o builder do pedido com o URL completo, HTTPRequest.Builder
+    // Return the currently configured API base URL.
+    public String getBaseUrl() {
+        return baseUrl;
+    }
+
+    // Store the signed JWT returned by /api/auth/login or /api/auth/register.
+    public void setToken(String token) {
+        this.jwtToken = (token == null || token.isBlank()) ? null : token.trim();
+    }
+
+    // Clear the stored JWT upon logout or HTTP 401 session expiration.
+    public void clearToken() {
+        this.jwtToken = null;
+    }
+
+    // Send an HTTP GET request to the specified API path.
+    public Resposta get(String caminho) throws IOException, InterruptedException {
+        return enviar(pedido(caminho).GET().build());
+    }
+
+    // Send an HTTP POST request carrying a UTF-8 JSON body serialized from the given map.
+    public Resposta post(String caminho, Map<String, ?> dados) throws IOException, InterruptedException {
+        String body = (dados == null) ? "{}" : JsonSimples.escrever(dados);
+        return enviar(pedido(caminho)
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build());
+    }
+
+    // Send an HTTP PUT request carrying a UTF-8 JSON body serialized from the given map.
+    public Resposta put(String caminho, Map<String, ?> dados) throws IOException, InterruptedException {
+        String body = (dados == null) ? "{}" : JsonSimples.escrever(dados);
+        return enviar(pedido(caminho)
+                .header("Content-Type", "application/json; charset=UTF-8")
+                .PUT(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                .build());
+    }
+
+    // Build an HttpRequest.Builder pre-populated with timeout, JSON Accept, ngrok bypass, and Bearer JWT headers.
     private HttpRequest.Builder pedido(String caminho) {
-		//evita a repetição de GET, POST e DELETE e cria  "http://localhost:8088/tarefas/api" + caminho necessário
-        return HttpRequest.newBuilder(URI.create(BASE + caminho));
-    }
-//Realização do envio do pedido dos métodos HTTP
-    private Resposta enviar(HttpRequest pedido) throws IOException, InterruptedException {
-		//chamar separadamente http.send para cada pedido , garantindo caracteres UTF_8.
-        HttpResponse<String> r = http.send(pedido, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-        // guarda na Resposta 
-		return new Resposta(r.statusCode(), r.body());
-    }
-//Codificação  de dados 
-    private static String codificar(Map<String, String> dados) {
-		//par chave valor separados por & unidos por "="
-        StringJoiner sj = new StringJoiner("&");
-        for (Map.Entry<String, String> e : dados.entrySet()) {
-            sj.add(URLEncoder.encode(e.getKey(), StandardCharsets.UTF_8) + "="
-			//passagem pelo URL encoder, garantindo a codificação
-                    + URLEncoder.encode(e.getValue(), StandardCharsets.UTF_8));
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(baseUrl + caminho))
+                .timeout(Duration.ofSeconds(15))
+                .header("Accept", "application/json")
+                .header("ngrok-skip-browser-warning", "true");
+        // Attach the Authorization: Bearer <JWT> header whenever authenticated.
+        String token = this.jwtToken;
+        if (token != null) {
+            builder.header("Authorization", "Bearer " + token);
         }
-        return sj.toString();
+        return builder;
+    }
+
+    // Execute the compiled HttpRequest synchronously and wrap the UTF-8 response body.
+    private Resposta enviar(HttpRequest pedido) throws IOException, InterruptedException {
+        HttpResponse<String> r = http.send(pedido, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+        return new Resposta(r.statusCode(), r.body());
     }
 }
