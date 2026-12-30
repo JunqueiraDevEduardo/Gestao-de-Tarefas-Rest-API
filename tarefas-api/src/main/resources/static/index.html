@@ -64,8 +64,9 @@
         .badge-done { background: #DCFCE7; color: var(--ok); }
         .badge-open { background: #FEF3C7; color: var(--warn); }
         .badge-inactive { background: #FEE2E2; color: var(--err); }
+        .badge-creator { background: #F1F5F9; color: #334155; text-transform: none; }
 
-        .container { max-width: 1120px; margin: 28px auto; padding: 0 18px; }
+        .container { max-width: 1160px; margin: 28px auto; padding: 0 18px; }
         .hidden { display: none !important; }
 
         .card {
@@ -101,6 +102,23 @@
             border: 1px solid var(--border); border-radius: 8px;
             font-size: 0.8rem; color: var(--muted); line-height: 1.45;
         }
+        .auth-footer {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 14px 16px;
+            margin-top: 4px;
+            border-top: 1px solid var(--border);
+            font-size: 0.84rem;
+            color: var(--muted);
+            line-height: 1.6;
+        }
+        .auth-footer a {
+            color: var(--primary);
+            font-weight: 600;
+            text-decoration: none;
+            word-break: break-all;
+        }
+        .auth-footer a:hover { text-decoration: underline; }
 
         label { display: block; font-size: 0.82rem; font-weight: 600; color: var(--muted); margin-bottom: 4px; }
         input, select, textarea {
@@ -127,8 +145,6 @@
         .btn-warn:hover { background: #B45309; }
         .btn-outline { background: #fff; color: var(--text); border: 1px solid var(--border); }
         .btn-outline:hover { background: #F1F5F9; }
-        .btn-danger { background: #DC2626; color: #fff; }
-        .btn-danger:hover { background: #B91C1C; }
         .btn-sm { padding: 5px 10px; font-size: 0.78rem; }
         .btn-full { width: 100%; }
 
@@ -162,6 +178,7 @@
         th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
         th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.4px; }
         tr.done td.title-cell { text-decoration: line-through; color: var(--muted); }
+        tr.inactive-row { opacity: 0.62; background: #FFF7F7; }
         .actions { display: flex; gap: 6px; flex-wrap: wrap; }
         .empty { text-align: center; padding: 28px; color: var(--muted); }
         .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
@@ -192,6 +209,7 @@
 <div class="container">
     <div id="globalAlert" class="alert hidden"></div>
 
+    <!-- AUTH VIEW + TECHNICAL CONTEXT -->
     <div id="authView" class="auth-grid">
         <div class="card">
             <div class="tabs">
@@ -241,8 +259,14 @@
             </div>
             <div class="arch-note" data-i18n="archNote"></div>
         </div>
+
+        <footer class="auth-footer">
+            <span data-i18n="footerCreator">Created by Eduardo Junqueira</span> · GitHub:
+            <a href="https://github.com/JunqueiraDevEduardo/Gestao-de-Tarefas-Rest-API" target="_blank" rel="noopener noreferrer">https://github.com/JunqueiraDevEduardo/Gestao-de-Tarefas-Rest-API.git</a>
+        </footer>
     </div>
 
+    <!-- DASHBOARD -->
     <div id="appView" class="hidden">
         <div class="stats">
             <div class="stat"><div id="statTotal" class="num">0</div><div class="lbl" data-i18n="statTotal">Total Tasks</div></div>
@@ -292,7 +316,7 @@
             <div class="toolbar">
                 <h2 style="margin:0;" data-i18n="tasksTitle">Tasks</h2>
                 <div class="filter-group">
-                    <input id="searchInput" type="text" placeholder="Search by title or description..." oninput="renderTasks()">
+                    <input id="searchInput" type="text" placeholder="Search by title, description, or creator..." oninput="renderTasks()">
                     <button class="btn btn-outline btn-sm" onclick="setFilter('all')" data-i18n="filterAll">All</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('open')" data-i18n="filterOpen">Pending</button>
                     <button class="btn btn-outline btn-sm" onclick="setFilter('done')" data-i18n="filterDone">Completed</button>
@@ -305,6 +329,7 @@
                         <tr>
                             <th>ID</th>
                             <th data-i18n="thTitleDesc">Title &amp; Description</th>
+                            <th id="thCreator" class="hidden" data-i18n="thCreator">Creator</th>
                             <th data-i18n="thCategory">Category</th>
                             <th data-i18n="thPriority">Priority</th>
                             <th data-i18n="thDeadline">Deadline</th>
@@ -379,7 +404,8 @@
             glossRest: "Stateless HTTP/HTTPS architectural style exchanging UTF-8 JSON payloads under Role-Based Access Control (RBAC).",
             glossJwt: "Cryptographically signed Bearer token authenticating every request, coupled with database-backed revocation upon sign-out.",
             glossSec: "Adaptive salted BCrypt password hashing (cost factor 12) persisted in a normalized 5-table relational MySQL schema.",
-            archNote: "Three-tier separation: Presentation Layer (Web & JavaFX Clients) → Service Layer (Spring Boot 4.2 REST API & JWT Filter) → Persistence Layer (MySQL). Standard users manage only their own tasks; Administrators govern tasks, categories, and account activation/deactivation (preserving audit data instead of deleting accounts).",
+            archNote: "Three-tier separation: Presentation Layer (Web & JavaFX Clients) → Service Layer (Spring Boot 4.2 REST API & JWT Filter) → Persistence Layer (MySQL). Standard users manage only their own tasks; Administrators audit task creators, manage categories, and govern user accounts via soft activation/deactivation (no permanent deletion).",
+            footerCreator: "Created by Eduardo Junqueira",
             statTotal: "Total Tasks",
             statOpen: "Pending",
             statDone: "Completed",
@@ -399,12 +425,13 @@
             btnSaveChanges: "Save Changes",
             btnCancelEdit: "Cancel Edit",
             tasksTitle: "Tasks",
-            searchPlaceholder: "Search by title or description...",
+            searchPlaceholder: "Search by title, description, or creator...",
             filterAll: "All",
             filterOpen: "Pending",
             filterDone: "Completed",
             btnRefresh: "Refresh",
             thTitleDesc: "Title & Description",
+            thCreator: "Creator",
             thCategory: "Category",
             thPriority: "Priority",
             thDeadline: "Deadline",
@@ -414,12 +441,11 @@
             statusOpen: "Pending",
             roleAdmin: "Administrator",
             roleUser: "User",
-            userActive: "Active",
-            userInactive: "Inactive",
+            stateActive: "Active",
+            stateInactive: "Inactive",
             btnComplete: "Complete",
             btnReopen: "Reopen",
             btnEdit: "Edit",
-            btnDelete: "Delete",
             btnActivate: "Activate",
             btnDeactivate: "Deactivate",
             emptyTasks: "No tasks recorded.",
@@ -438,11 +464,9 @@
             msgSessionExpired: "Session invalid or expired. Please authenticate again.",
             msgTaskCreated: "Task created successfully.",
             msgTaskUpdated: "Task updated successfully.",
-            msgTaskDeleted: "Task deleted successfully.",
             msgCatCreated: "Category created successfully.",
             msgUserActivated: "User account activated.",
             msgUserDeactivated: "User account deactivated (access revoked, data preserved).",
-            confirmDeleteTask: "Permanently delete task #",
             confirmDeactivateUser: "Deactivate user account @",
             confirmActivateUser: "Reactivate user account @"
         },
@@ -470,7 +494,8 @@
             glossRest: "Estilo arquitetural HTTP/HTTPS stateless com serialização JSON UTF-8 e controlo de acesso baseado em papéis (RBAC).",
             glossJwt: "Token criptográfico Bearer assinado que autentica cada pedido, complementado por revogação imediata em base de dados no encerramento de sessão.",
             glossSec: "Cifragem adaptativa de palavras-passe com BCrypt (fator de custo 12) sobre um esquema relacional MySQL normalizado de 5 tabelas.",
-            archNote: "Separação em três camadas: Camada de Apresentação (Clientes Web e JavaFX) → Camada de Serviços (API REST Spring Boot 4.2 e Filtro JWT) → Camada de Persistência (MySQL). Os utilizadores comuns operam apenas no seu âmbito próprio; os administradores gerem tarefas, categorias e ativam ou desativam contas (preservando o histórico sem eliminar registos).",
+            archNote: "Separação em três camadas: Camada de Apresentação (Clientes Web e JavaFX) → Camada de Serviços (API REST Spring Boot 4.2 e Filtro JWT) → Camada de Persistência (MySQL). Os utilizadores comuns gerem apenas as suas tarefas; os administradores auditam o criador de cada tarefa, gerem categorias e administram contas por ativação/desativação lógica (sem eliminação física).",
+            footerCreator: "Criado por Eduardo Junqueira",
             statTotal: "Total de Tarefas",
             statOpen: "Pendentes",
             statDone: "Concluídas",
@@ -490,12 +515,13 @@
             btnSaveChanges: "Guardar Alterações",
             btnCancelEdit: "Cancelar Edição",
             tasksTitle: "Tarefas",
-            searchPlaceholder: "Pesquisar por título ou descrição...",
+            searchPlaceholder: "Pesquisar por título, descrição ou criador...",
             filterAll: "Todas",
             filterOpen: "Pendentes",
             filterDone: "Concluídas",
             btnRefresh: "Atualizar",
             thTitleDesc: "Título e Descrição",
+            thCreator: "Criador",
             thCategory: "Categoria",
             thPriority: "Prioridade",
             thDeadline: "Prazo",
@@ -505,12 +531,11 @@
             statusOpen: "Pendente",
             roleAdmin: "Administrador",
             roleUser: "Utilizador",
-            userActive: "Ativo",
-            userInactive: "Inativo",
+            stateActive: "Ativo",
+            stateInactive: "Inativo",
             btnComplete: "Concluir",
             btnReopen: "Reabrir",
             btnEdit: "Editar",
-            btnDelete: "Eliminar",
             btnActivate: "Ativar",
             btnDeactivate: "Desativar",
             emptyTasks: "Não existem tarefas registadas.",
@@ -529,11 +554,9 @@
             msgSessionExpired: "Sessão inválida ou expirada. Por favor, autentique-se novamente.",
             msgTaskCreated: "Tarefa criada com sucesso.",
             msgTaskUpdated: "Tarefa atualizada com sucesso.",
-            msgTaskDeleted: "Tarefa eliminada com sucesso.",
             msgCatCreated: "Categoria criada com sucesso.",
             msgUserActivated: "Conta de utilizador ativada.",
             msgUserDeactivated: "Conta de utilizador desativada (acesso bloqueado, histórico preservado).",
-            confirmDeleteTask: "Eliminar permanentemente a tarefa #",
             confirmDeactivateUser: "Desativar a conta do utilizador @",
             confirmActivateUser: "Reativar a conta do utilizador @"
         },
@@ -561,7 +584,8 @@
             glossRest: "Estilo arquitectónico HTTP/HTTPS stateless con intercambio de datos JSON UTF-8 y control de acceso basado en roles (RBAC).",
             glossJwt: "Token criptográfico Bearer firmado que autentica cada solicitud, con revocación inmediata en base de datos al cerrar sesión.",
             glossSec: "Cifrado adaptativo de contraseñas con BCrypt (factor de costo 12) sobre una base de datos MySQL normalizada de 5 tablas.",
-            archNote: "Separación en tres capas: Capa de Presentación (Clientes Web y JavaFX) → Capa de Servicios (API REST Spring Boot 4.2 y Filtro JWT) → Capa de Persistencia (MySQL). Los usuarios estándar gestionan únicamente sus propias tareas; los administradores administran tareas, categorías y activan o desactivan cuentas (preservando el historial sin eliminar cuentas).",
+            archNote: "Separación en tres capas: Capa de Presentación (Clientes Web y JavaFX) → Capa de Servicios (API REST Spring Boot 4.2 y Filtro JWT) → Capa de Persistencia (MySQL). Los usuarios estándar gestionan solo sus tareas; los administradores auditan quién creó cada tarea, gestionan categorías y administran cuentas mediante activación/desactivación lógica (sin eliminación física).",
+            footerCreator: "Creado por Eduardo Junqueira",
             statTotal: "Total de Tareas",
             statOpen: "Pendientes",
             statDone: "Completadas",
@@ -581,12 +605,13 @@
             btnSaveChanges: "Guardar Cambios",
             btnCancelEdit: "Cancelar Edición",
             tasksTitle: "Tareas",
-            searchPlaceholder: "Buscar por título o descripción...",
+            searchPlaceholder: "Buscar por título, descripción o creador...",
             filterAll: "Todas",
             filterOpen: "Pendientes",
             filterDone: "Completadas",
             btnRefresh: "Actualizar",
             thTitleDesc: "Título y Descripción",
+            thCreator: "Creador",
             thCategory: "Categoría",
             thPriority: "Prioridad",
             thDeadline: "Fecha Límite",
@@ -596,12 +621,11 @@
             statusOpen: "Pendiente",
             roleAdmin: "Administrador",
             roleUser: "Usuario",
-            userActive: "Activo",
-            userInactive: "Inactivo",
+            stateActive: "Activo",
+            stateInactive: "Inactivo",
             btnComplete: "Completar",
             btnReopen: "Reabrir",
             btnEdit: "Editar",
-            btnDelete: "Eliminar",
             btnActivate: "Activar",
             btnDeactivate: "Desactivar",
             emptyTasks: "No hay tareas registradas.",
@@ -620,11 +644,9 @@
             msgSessionExpired: "Sesión inválida o expirada. Por favor, inicie sesión nuevamente.",
             msgTaskCreated: "Tarea creada correctamente.",
             msgTaskUpdated: "Tarea actualizada correctamente.",
-            msgTaskDeleted: "Tarea eliminada correctamente.",
             msgCatCreated: "Categoría creada correctamente.",
             msgUserActivated: "Cuenta de usuario activada.",
             msgUserDeactivated: "Cuenta de usuario desactivada (acceso bloqueado, historial preservado).",
-            confirmDeleteTask: "¿Eliminar permanentemente la tarea #",
             confirmDeactivateUser: "¿Desactivar la cuenta del usuario @",
             confirmActivateUser: "¿Reactivar la cuenta del usuario @"
         }
@@ -641,7 +663,8 @@
             "Utilizador não encontrado": "User not found.",
             "Categoria não encontrada": "Category not found.",
             "Prioridade não encontrada": "Priority not found.",
-            "Não pode desativar a própria conta": "You cannot deactivate your own account."
+            "Não pode desativar a própria conta": "You cannot deactivate your own account.",
+            "Estado deve ser ATIVO ou INATIVO": "Status must be ACTIVE or INACTIVE."
         },
         es: {
             "Credenciais inválidas": "Credenciales inválidas.",
@@ -653,7 +676,8 @@
             "Utilizador não encontrado": "Usuario no encontrado.",
             "Categoria não encontrada": "Categoría no encontrada.",
             "Prioridade não encontrada": "Prioridad no encontrada.",
-            "Não pode desativar a própria conta": "No puede desactivar su propia cuenta."
+            "Não pode desativar a própria conta": "No puede desactivar su propia cuenta.",
+            "Estado deve ser ATIVO ou INATIVO": "El estado debe ser ACTIVO o INACTIVO."
         }
     };
 
@@ -665,8 +689,8 @@
 
     function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key; }
     function translateRole(papel) { return String(papel || "").toUpperCase() === "ADMIN" ? t("roleAdmin") : t("roleUser"); }
-    function isUserActive(estado) { return String(estado || "ATIVO").toUpperCase() === "ATIVO"; }
-    function translateUserStatus(estado) { return isUserActive(estado) ? t("userActive") : t("userInactive"); }
+    function isActiveState(estado) { return String(estado || "ATIVO").toUpperCase() === "ATIVO"; }
+    function translateState(estado) { return isActiveState(estado) ? t("stateActive") : t("stateInactive"); }
     function translateError(msg) {
         return (BACKEND_ERRORS[state.lang] && BACKEND_ERRORS[state.lang][msg]) ? BACKEND_ERRORS[state.lang][msg] : msg;
     }
@@ -797,6 +821,7 @@
             roleBadge.textContent = translateRole(state.user.papel);
             roleBadge.className = "badge " + (isAdmin ? "badge-admin" : "badge-user");
             document.getElementById("adminPanel").classList.toggle("hidden", !isAdmin);
+            document.getElementById("thCreator").classList.toggle("hidden", !isAdmin);
             await loadAllData();
         } catch (err) { clearSession(); showAlert(t("msgSessionExpired"), true); }
     }
@@ -842,22 +867,28 @@
         const filtered = state.tasks.filter(item => {
             if (state.filter === "open" && item.concluida) return false;
             if (state.filter === "done" && !item.concluida) return false;
-            if (q && !(item.titulo || "").toLowerCase().includes(q) && !(item.descricao || "").toLowerCase().includes(q)) return false;
+            if (q && !(item.titulo || "").toLowerCase().includes(q)
+                  && !(item.descricao || "").toLowerCase().includes(q)
+                  && !(item.criador || "").toLowerCase().includes(q)) return false;
             return true;
         });
 
         const tbody = document.getElementById("tasksBody");
+        const colSpan = isAdmin ? 8 : 7;
         if (!filtered.length) {
-            tbody.innerHTML = `<tr><td colspan="7" class="empty">${escapeHtml(t("emptyTasks"))}</td></tr>`;
+            tbody.innerHTML = `<tr><td colspan="${colSpan}" class="empty">${escapeHtml(t("emptyTasks"))}</td></tr>`;
             return;
         }
-        tbody.innerHTML = filtered.map(item => `
+        tbody.innerHTML = filtered.map(item => {
+            const creatorLabel = item.criador ? ("@" + item.criador) : ("#" + item.utilizadorId);
+            return `
             <tr class="${item.concluida ? "done" : ""}">
                 <td>#${item.id}</td>
                 <td class="title-cell">
                     <strong>${escapeHtml(item.titulo)}</strong>
                     ${item.descricao ? `<div style="font-size:0.82rem;color:#64748B;margin-top:2px;">${escapeHtml(item.descricao)}</div>` : ""}
                 </td>
+                ${isAdmin ? `<td><span class="badge badge-creator">${escapeHtml(creatorLabel)}</span></td>` : ""}
                 <td>${item.categoria ? `<span class="badge badge-cat">${escapeHtml(item.categoria)}</span>` : "—"}</td>
                 <td>${item.prioridade ? `<span class="badge badge-prio">${escapeHtml(item.prioridade)}</span>` : "—"}</td>
                 <td style="white-space:nowrap;">${item.deadline ? escapeHtml(item.deadline.replace("T"," ").slice(0,16)) : "—"}</td>
@@ -866,10 +897,10 @@
                     <div class="actions">
                         <button class="btn btn-outline btn-sm" onclick="toggleTask(${item.id})">${escapeHtml(item.concluida ? t("btnReopen") : t("btnComplete"))}</button>
                         <button class="btn btn-outline btn-sm" onclick="editTask(${item.id})">${escapeHtml(t("btnEdit"))}</button>
-                        ${isAdmin ? `<button class="btn btn-danger btn-sm" onclick="deleteTask(${item.id})">${escapeHtml(t("btnDelete"))}</button>` : ""}
                     </div>
                 </td>
-            </tr>`).join("");
+            </tr>`;
+        }).join("");
     }
 
     async function saveTask(e) {
@@ -933,12 +964,6 @@
         } catch (err) { showAlert(err.message, true); }
     }
 
-    async function deleteTask(id) {
-        if (!confirm(t("confirmDeleteTask") + id + "?")) return;
-        try { await apiFetch("/api/tarefas/" + id, { method: "DELETE" }); showAlert(t("msgTaskDeleted")); await loadAllData(); }
-        catch (err) { showAlert(err.message, true); }
-    }
-
     async function createCategory(e) {
         e.preventDefault();
         try {
@@ -955,14 +980,14 @@
 
     function renderUsers() {
         document.getElementById("usersBody").innerHTML = state.users.map(u => {
-            const active = isUserActive(u.estado);
+            const active = isActiveState(u.estado);
             const nextState = active ? "INATIVO" : "ATIVO";
             return `
-            <tr>
+            <tr class="${!active ? "inactive-row" : ""}">
                 <td>#${u.id}</td>
                 <td><strong>${escapeHtml(u.username)}</strong><br><small style="color:#64748B;">${escapeHtml(u.email || "")}</small></td>
                 <td><span class="badge ${u.papel === "ADMIN" ? "badge-prio" : "badge-cat"}">${escapeHtml(translateRole(u.papel))}</span></td>
-                <td><span class="badge ${active ? "badge-done" : "badge-inactive"}">${escapeHtml(translateUserStatus(u.estado))}</span></td>
+                <td><span class="badge ${active ? "badge-done" : "badge-inactive"}">${escapeHtml(translateState(u.estado))}</span></td>
                 <td>${u.id !== state.user.id
                     ? `<button class="btn ${active ? "btn-warn" : "btn-success"} btn-sm" onclick="toggleUserStatus(${u.id}, '${escapeHtml(u.username)}', '${nextState}')">${escapeHtml(active ? t("btnDeactivate") : t("btnActivate"))}</button>`
                     : `<span style="font-size:0.78rem;color:#64748B;">${escapeHtml(t("youTag"))}</span>`}</td>
