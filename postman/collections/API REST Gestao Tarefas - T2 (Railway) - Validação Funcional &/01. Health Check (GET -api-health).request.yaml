@@ -1,0 +1,11 @@
+$kind: http-request
+name: 01. Health Check (GET /api/health)
+url: "{{baseUrl}}/api/health"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', () => pm.response.to.have.status(200));
+      pm.test('API status UP', () => pm.expect(pm.response.json().status).to.eql('UP'));
+    language: text/javascript
+order: 1000

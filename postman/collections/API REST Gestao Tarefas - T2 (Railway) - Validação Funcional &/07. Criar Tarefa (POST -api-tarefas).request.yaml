@@ -1,0 +1,18 @@
+$kind: http-request
+name: 07. Criar Tarefa (POST /api/tarefas)
+url: "{{baseUrl}}/api/tarefas"
+method: POST
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"titulo":"Teste Postman T2","descricao":"Validacao funcional Railway","categoriaId":1,"prioridadeId":1,"concluida":false,"deadline":"2027-01-01T23:59:00"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 201 Created', () => pm.response.to.have.status(201));
+      const t = pm.response.json();
+      pm.collectionVariables.set('tarefaId', t.id);
+    language: text/javascript
+order: 7000

@@ -1,0 +1,14 @@
+$kind: http-request
+name: 06. Consultar Perfil (GET /api/auth/me)
+url: "{{baseUrl}}/api/auth/me"
+method: GET
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', () => pm.response.to.have.status(200));
+      const u = pm.response.json();
+      pm.test('Sem passwordHash exposto', () => pm.expect(u.passwordHash).to.be.undefined);
+    language: text/javascript
+order: 6000

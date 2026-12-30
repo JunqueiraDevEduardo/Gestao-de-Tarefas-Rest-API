@@ -1,0 +1,13 @@
+$kind: http-request
+name: 11. Listar Utilizadores Admin (GET /api/utilizadores)
+url: "{{baseUrl}}/api/utilizadores"
+method: GET
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', () => pm.response.to.have.status(200));
+      pm.test('Sem passwordHash', () => pm.expect(pm.response.json()[0].passwordHash).to.be.undefined);
+    language: text/javascript
+order: 11000

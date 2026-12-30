@@ -1,0 +1,17 @@
+$kind: http-request
+name: 10. Atualizar Tarefa (PUT /api/tarefas/{{tarefaId}})
+url: "{{baseUrl}}/api/tarefas/{{tarefaId}}"
+method: PUT
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"titulo":"Teste Postman T2 (Concluida)","descricao":"Atualizada via PUT","categoriaId":1,"prioridadeId":2,"concluida":true,"deadline":"2027-01-01T23:59:00"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', () => pm.response.to.have.status(200));
+      pm.test('Marcada como concluida', () => pm.expect(pm.response.json().concluida).to.eql(true));
+    language: text/javascript
+order: 10000

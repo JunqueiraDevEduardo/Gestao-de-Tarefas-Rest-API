@@ -1,0 +1,7 @@
+$kind: collection
+name: API REST Gestao Tarefas - T2 (Railway) - Validação Funcional & Segurança
+description: ""
+variables:
+  baseUrl: https://gestao-de-tarefas-rest-api-production.up.railway.app
+  tokenAdmin: ""
+  tarefaId: ""

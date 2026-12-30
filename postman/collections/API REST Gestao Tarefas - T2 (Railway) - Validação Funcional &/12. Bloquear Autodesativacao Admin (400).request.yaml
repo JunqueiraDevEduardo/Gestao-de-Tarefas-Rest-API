@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/utilizadores/1/estado"
+method: PUT
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+  Content-Type: application/json
+body:
+  type: text
+  content: '{"estado":"INATIVO"}'
+scripts:
+  - type: afterResponse
+    code: pm.test('Bloqueia autodesativacao com 400', () => pm.response.to.have.status(400));
+    language: text/javascript
+order: 12000

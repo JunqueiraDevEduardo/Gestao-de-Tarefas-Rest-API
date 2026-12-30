@@ -1,0 +1,14 @@
+$kind: http-request
+name: 09. Listar Tarefas com Auditoria Criador (GET /api/tarefas)
+url: "{{baseUrl}}/api/tarefas"
+method: GET
+headers:
+  Authorization: Bearer {{tokenAdmin}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', () => pm.response.to.have.status(200));
+      const list = pm.response.json();
+      pm.test('Inclui campo criador', () => pm.expect(list[0]).to.have.property('criador'));
+    language: text/javascript
+order: 9000
