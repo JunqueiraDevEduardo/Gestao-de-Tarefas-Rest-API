@@ -11,7 +11,7 @@ cloudResources:
   collections:
     ../postman/collections/Performance - Carga Backend (Railway - 0% Spam): 45278277-e2618a8a-54e1-4973-adc7-02d8f7ddff8a
     ../postman/collections/Performance - Carga Frontend Web UI (Railway): 45278277-3513e284-e427-4504-977d-05b28e41f244
-    ../postman/collections/Functional API REST Gestao Tarefas - T2 (Railway) - Validação-1: 45278277-f6ef8063-b8f5-4baa-8bb7-cda91dc42057
+    ../postman/collections/Functional API REST Gestao Tarefas - T2 - Validacao Seguranca: 45278277-f6ef8063-b8f5-4baa-8bb7-cda91dc42057
     ../postman/collections/Functional Frontend Test: 45278277-5ebdcb17-fdb9-4d5a-92ba-fa905f3eacbd
   environments:
     ../postman/environments/New Environment.environment.yaml: 45278277-82c35079-b995-434b-97f3-103044788897
