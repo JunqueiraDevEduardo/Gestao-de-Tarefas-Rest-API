@@ -13,7 +13,6 @@ import junqueira.dev.eduardo.tarefas_api.repository.TarefaRepository;
 import junqueira.dev.eduardo.tarefas_api.repository.UtilizadorRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
@@ -35,7 +34,6 @@ public class TarefaController {
                             UtilizadorRepository utilizadorRepository,
                             CategoriaRepository categoriaRepository,
                             PrioridadeRepository prioridadeRepository) {
-        // Inject repositories once and keep all ownership decisions in this controller.
         this.tarefaRepository = tarefaRepository;
         this.utilizadorRepository = utilizadorRepository;
         this.categoriaRepository = categoriaRepository;
@@ -44,7 +42,6 @@ public class TarefaController {
 
     @GetMapping
     public List<TarefaResponse> list(Authentication authentication) {
-        // Admins see every task; standard users see only tasks assigned to their account.
         Utilizador utilizador = currentUser(authentication);
         List<Tarefa> tarefas = utilizador.getPapel() == Utilizador.Papel.ADMIN
                 ? tarefaRepository.findAllByOrderByIdAsc()
@@ -56,7 +53,6 @@ public class TarefaController {
     @Transactional
     public ResponseEntity<TarefaResponse> create(Authentication authentication,
                                                  @Valid @RequestBody TarefaRequest request) {
-        // Every created task belongs to the authenticated principal.
         Utilizador utilizador = currentUser(authentication);
         Tarefa tarefa = new Tarefa();
         applyRequest(tarefa, request);
@@ -73,7 +69,6 @@ public class TarefaController {
     public TarefaResponse update(Authentication authentication,
                                  @PathVariable Integer id,
                                  @Valid @RequestBody TarefaRequest request) {
-        // Admins may update any task; standard users may update only their own task.
         Utilizador utilizador = currentUser(authentication);
         Tarefa tarefa = utilizador.getPapel() == Utilizador.Papel.ADMIN
                 ? tarefaRepository.findById(id).orElseThrow(() -> notFound(id))
@@ -81,18 +76,6 @@ public class TarefaController {
                         .orElseThrow(() -> notFound(id));
         applyRequest(tarefa, request);
         return toResponse(tarefaRepository.save(tarefa));
-    }
-
-    @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
-    public ResponseEntity<Void> delete(@PathVariable Integer id) {
-        // Delete is method-guarded and also restricted in SecurityConfig.
-        if (!tarefaRepository.existsById(id)) {
-            throw notFound(id);
-        }
-        tarefaRepository.deleteById(id);
-        return ResponseEntity.noContent().build();
     }
 
     private void applyRequest(Tarefa tarefa, TarefaRequest request) {
@@ -103,37 +86,34 @@ public class TarefaController {
         }
         tarefa.setDeadline(request.deadline());
 
-        // Resolve optional foreign keys explicitly so invalid IDs return 404 instead of 500.
         tarefa.setCategoria(request.categoriaId() == null ? null
                 : categoriaRepository.findById(request.categoriaId())
                         .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.NOT_FOUND, "Categoria não encontrada")));
+                                HttpStatus.NOT_FOUND, "Categoria n\u00e3o encontrada")));
         tarefa.setPrioridade(request.prioridadeId() == null ? null
                 : prioridadeRepository.findById(request.prioridadeId())
                         .orElseThrow(() -> new ResponseStatusException(
-                                HttpStatus.NOT_FOUND, "Prioridade não encontrada")));
+                                HttpStatus.NOT_FOUND, "Prioridade n\u00e3o encontrada")));
     }
 
     private Utilizador currentUser(Authentication authentication) {
-        // Authentication.getName contains the JWT subject (username).
         return utilizadorRepository.findByUsername(authentication.getName())
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.UNAUTHORIZED, "Utilizador não encontrado"));
+                        HttpStatus.UNAUTHORIZED, "Utilizador n\u00e3o encontrado"));
     }
 
     private ResponseStatusException notFound(Integer id) {
-        // Shared 404 factory keeps missing-task responses consistent.
         return new ResponseStatusException(HttpStatus.NOT_FOUND,
-                "Tarefa não encontrada: " + id);
+                "Tarefa n\u00e3o encontrada: " + id);
     }
 
     private TarefaResponse toResponse(Tarefa tarefa) {
-        // Convert JPA relations to scalar response fields to prevent lazy-loading JSON errors.
+        Utilizador criador = tarefa.getUtilizador();
         Categoria categoria = tarefa.getCategoria();
         Prioridade prioridade = tarefa.getPrioridade();
         return new TarefaResponse(
                 tarefa.getId(),
-                tarefa.getUtilizador().getId(),
+                criador == null ? null : criador.getId(),
                 categoria == null ? null : categoria.getId(),
                 categoria == null ? null : categoria.getNome(),
                 prioridade == null ? null : prioridade.getId(),
@@ -144,6 +124,6 @@ public class TarefaController {
                 tarefa.getConcluida(),
                 tarefa.getCriadaEm(),
                 tarefa.getDeadline(),
-                tarefa.getUtilizador().getUsername());
+                criador == null ? null : criador.getUsername());
     }
 }
