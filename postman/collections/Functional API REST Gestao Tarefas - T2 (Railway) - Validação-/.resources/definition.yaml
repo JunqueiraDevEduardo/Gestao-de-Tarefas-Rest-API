@@ -1,5 +1,5 @@
 $kind: collection
-name: API REST Gestao Tarefas - T2 (Railway) - Validação Funcional & Segurança
+name: Functional API REST Gestao Tarefas - T2 (Railway) - Validação Funcional & Segurança - Backend
 description: ""
 variables:
   baseUrl: https://gestao-de-tarefas-rest-api-production.up.railway.app

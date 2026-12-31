@@ -143,6 +143,7 @@ public class TarefaController {
                 tarefa.getDescricao(),
                 tarefa.getConcluida(),
                 tarefa.getCriadaEm(),
-                tarefa.getDeadline());
+                tarefa.getDeadline(),
+                tarefa.getUtilizador().getUsername());
     }
 }

@@ -1,0 +1,7 @@
+$kind: collection
+description: Colecao limpa para Testes de Desempenho (10 sequenciais) e Carga (1, 10, 100 VUs) no Backend Spring Boot 4.2 + JWT sem criar tarefas duplicadas nem revogar o token partilhado.
+variables:
+  baseUrl: https://gestao-de-tarefas-rest-api-production.up.railway.app
+  adminUser: admin
+  adminPassword: admin
+  jwtToken: ""

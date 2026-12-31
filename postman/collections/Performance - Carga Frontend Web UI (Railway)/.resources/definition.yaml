@@ -1,0 +1,4 @@
+$kind: collection
+description: Colecao dedicada para Testes de Desempenho (10 sequenciais) e Carga (1, 10, 100 VUs) no Frontend Web servido pelo Spring Boot no Railway.
+variables:
+  baseUrl: https://gestao-de-tarefas-rest-api-production.up.railway.app

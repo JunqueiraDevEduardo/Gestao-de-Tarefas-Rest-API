@@ -15,5 +15,6 @@ public record TarefaResponse(
         String descricao,
         Boolean concluida,
         LocalDateTime criadaEm,
-        LocalDateTime deadline
+        LocalDateTime deadline,
+        String criador
 ) {}

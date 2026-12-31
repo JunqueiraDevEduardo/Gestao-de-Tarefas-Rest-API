@@ -1,0 +1,6 @@
+$kind: http-request
+name: GET https://gestao-de-tarefas-rest-api-production.up.railway.app/
+description: ""
+url: https://gestao-de-tarefas-rest-api-production.up.railway.app
+method: GET
+order: 1000

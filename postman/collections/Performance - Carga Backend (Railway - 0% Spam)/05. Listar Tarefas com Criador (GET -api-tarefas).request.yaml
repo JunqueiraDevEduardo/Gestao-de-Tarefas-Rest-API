@@ -1,0 +1,13 @@
+$kind: http-request
+name: 05. Listar Tarefas com Criador (GET /api/tarefas)
+url: "{{baseUrl}}/api/tarefas"
+method: GET
+headers:
+  Authorization: Bearer {{jwtToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });
+      pm.test('Array de tarefas', function () { pm.expect(pm.response.json()).to.be.an('array'); });
+    language: text/javascript
+order: 6000

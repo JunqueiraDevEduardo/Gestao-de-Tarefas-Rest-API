@@ -1,0 +1,13 @@
+$kind: http-request
+name: 04. Consultar Perfil JWT (GET /api/auth/me)
+url: "{{baseUrl}}/api/auth/me"
+method: GET
+headers:
+  Authorization: Bearer {{jwtToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('Status 200 OK', function () { pm.response.to.have.status(200); });
+      pm.test('Perfil autenticado', function () { pm.expect(pm.response.json().username).to.be.a('string'); });
+    language: text/javascript
+order: 5000
