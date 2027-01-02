@@ -130,7 +130,6 @@ Gestao-de-Tarefas-Rest-API/
 - **GitHub Repository — REST API & Clients:** https://github.com/JunqueiraDevEduardo/Gestao-de-Tarefas-Rest-API
 - **GitHub Repository — Assignment 2 Report (LaTeX ISEP/MEEC):** https://github.com/JunqueiraDevEduardo/Gestao_Tarefas_LaTeX_template
 - **TeXposit Editor — Assignment 2 Report:** https://app.texposit.com/editor/677dcf4a-b541-45e9-8f24-2b87e3d2eb3c/view
-- **Assignment 2 Presentation (Task Management REST API):** [Apresentacao_Gestao_de_Tarefas_API_REST.pptx](Apresentacao_Gestao_de_Tarefas_API_REST.pptx)
 - **Interactive ER Diagram (*dbdiagram.io*):** https://dbdiagram.io/d/6b04bfe86514799802e5b05b
 - **Documentation Folder (*Google Drive*):** https://drive.google.com/file/d/1r79JVlt6nKnhzMiRoAQOSb67hfAkc3c7/view?usp=drive_link
 - **Assignment 1 Report & Presentation (JavaFX):** [Framework JavaFX/JavaFX.pdf](Framework%20JavaFX/JavaFX.pdf) · [Framework JavaFX/Apresentacao_JavaFX.pdf](Framework%20JavaFX/Apresentacao_JavaFX.pdf)
